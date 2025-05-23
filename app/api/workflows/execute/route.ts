@@ -8,7 +8,7 @@ import {
   WorkflowExecutionStatus,
 } from "@/types/workflow";
 import { timingSafeEqual } from "crypto";
-import parser from "cron-parser";
+import { parseWorkflowSchedule } from "@/lib/cron/scheduleParser";
 
 function isValidSecret(secret: string): boolean {
   const API_SECRET = process.env.API_SECRET;
@@ -60,15 +60,17 @@ export async function GET(req: Request, res: Response) {
   try {
     // Determine if this is a cron-triggered execution
     const isCronTrigger = workflow.cron !== null;
-    let nextRun = null;
-
-    // If it's a cron-triggered workflow, calculate the next execution time
+    let nextRun = null; // If it's a cron-triggered workflow, calculate the next execution time
     if (isCronTrigger && workflow.cron) {
       try {
-        const cron = parser.parseExpression(workflow.cron, { utc: true });
-        nextRun = cron.next().toDate();
+        const parsedSchedule = parseWorkflowSchedule(workflow.cron);
+        if (parsedSchedule.isValid && parsedSchedule.nextRunDate) {
+          nextRun = parsedSchedule.nextRunDate;
+        } else {
+          console.error("Invalid schedule format:", workflow.cron);
+        }
       } catch (error) {
-        console.error("Error parsing cron expression:", error);
+        console.error("Error parsing schedule expression:", error);
       }
     }
 

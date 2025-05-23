@@ -2,7 +2,7 @@ import { getAppUrl } from "@/lib/helper/appUrl";
 import prisma from "@/lib/prisma";
 import { checkWorkflowCredits } from "@/lib/workflow/creditCheck";
 import { WorkflowExecutionStatus, WorkflowStatus } from "@/types/workflow";
-import parser from "cron-parser";
+import { parseWorkflowSchedule } from "@/lib/cron/scheduleParser";
 
 export async function GET(req: Request, res: Response) {
   const now = new Date();
@@ -118,42 +118,14 @@ export async function GET(req: Request, res: Response) {
 async function calculateNextRun(
   scheduleExpression: string
 ): Promise<Date | null> {
-  // Check if this is a time interval expression (e.g., "2m", "1h", "30s")
-  if (scheduleExpression.match(/^\d+[smhd]$/)) {
-    const now = new Date();
-    const value = parseInt(scheduleExpression.slice(0, -1));
-    const unit = scheduleExpression.slice(-1);
+  const parsedSchedule = parseWorkflowSchedule(scheduleExpression);
 
-    // Calculate milliseconds based on unit
-    let ms = 0;
-    switch (unit) {
-      case "s":
-        ms = value * 1000;
-        break; // seconds
-      case "m":
-        ms = value * 60 * 1000;
-        break; // minutes
-      case "h":
-        ms = value * 60 * 60 * 1000;
-        break; // hours
-      case "d":
-        ms = value * 24 * 60 * 60 * 1000;
-        break; // days
-      default:
-        return null;
-    }
-
-    return new Date(now.getTime() + ms);
+  if (parsedSchedule.isValid && parsedSchedule.nextRunDate) {
+    return parsedSchedule.nextRunDate;
   }
 
-  // Standard cron expression
-  try {
-    const interval = parser.parseExpression(scheduleExpression, { utc: true });
-    return interval.next().toDate();
-  } catch (error) {
-    console.error(`Invalid schedule expression: ${scheduleExpression}`, error);
-    return null;
-  }
+  console.error(`Invalid schedule expression: ${scheduleExpression}`);
+  return null;
 }
 
 /**

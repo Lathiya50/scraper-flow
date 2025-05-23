@@ -23,7 +23,6 @@ import { useMutation } from "@tanstack/react-query";
 import { UpdateWorkflowCron } from "@/actions/workflows/updateWorkflowCron";
 import { toast } from "sonner";
 import cronstrue from "cronstrue";
-import parser from "cron-parser";
 import { RemoveWorkflowSchedule } from "@/actions/workflows/removeWorkflowSchedule";
 import { Separator } from "@radix-ui/react-separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -66,13 +65,16 @@ export default function SchedulerDialog(props: {
       }
       return;
     }
-
     try {
-      parser.parseExpression(schedule);
-      const humanCronStr = cronstrue.toString(schedule, { verbose: true });
-      setValidSchedule(true);
-      setReadableSchedule(humanCronStr);
-      setScheduleType("cron");
+      // Use the common parseWorkflowSchedule function for cron expressions too
+      const parsedCronSchedule = parseWorkflowSchedule(schedule);
+      if (parsedCronSchedule.isValid && parsedCronSchedule.type === "cron") {
+        setValidSchedule(true);
+        setReadableSchedule(parsedCronSchedule.readableDescription);
+        setScheduleType("cron");
+      } else {
+        setValidSchedule(false);
+      }
     } catch (e) {
       setValidSchedule(false);
     }

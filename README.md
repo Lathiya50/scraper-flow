@@ -110,7 +110,7 @@ npm run dev
 
 ## Scheduled Workflows
 
-The application supports scheduled workflow execution using both simple time intervals and cron expressions. This feature works seamlessly in both local development and production environments.
+The application supports scheduled workflow execution using both simple time intervals and cron expressions. This feature works seamlessly in both local development and production environments, with a hybrid approach that overcomes Vercel's free tier cron job limitations.
 
 ### Schedule Types
 
@@ -125,21 +125,39 @@ The application supports scheduled workflow execution using both simple time int
    - Example: `0 */2 * * *` (every 2 hours)
    - Example: `0 9 * * 1-5` (weekdays at 9am)
 
-### Production Environment
+### Hybrid Scheduling System
 
-In production, scheduled workflows are handled by Vercel Cron Jobs configured in the `vercel.json` file. The cron job runs every minute and checks for workflows that need to be executed.
+To overcome Vercel's free tier limitation (one cron job per day), the application uses a dual approach:
 
-### Local Development 
+1. **Vercel Cron Job**: 
+   - Configured in `vercel.json` to run once daily
+   - Acts as a failsafe to ensure workflows are checked at least once per day
 
-In the development environment, scheduled workflows are triggered by the `LocalCronRunner` component which is included in the `AppProviders`. This component polls the `/api/workflows/cron` endpoint every 15 seconds to check for scheduled workflows, ensuring timely execution.
+2. **Browser-Based Local Cron Runner**:
+   - Implemented as a client-side component that runs in users' browsers
+   - Polls the `/api/workflows/cron` endpoint at regular intervals (default: every minute)
+   - Works in both development and production environments
+   - Configurable via environment variables
+
+### Configuration Options
+
+- `NEXT_PUBLIC_ENABLE_LOCAL_CRON`: Set to "true" to enable browser-based polling in production
+- `NEXT_PUBLIC_LOCAL_CRON_FREQUENCY`: Set the polling frequency in milliseconds (default: 60000ms/1min)
+
+### Resilience Features
+
+- **Exponential Backoff**: Automatically increases delay between retries if the cron endpoint experiences errors
+- **Cache Prevention**: Uses timestamps and cache headers to ensure fresh checks
+- **Error Handling**: Maintains operation even during temporary failures
+- **Efficient Resource Usage**: Only runs when browser tab is open, minimizing unnecessary API calls
 
 ### How It Works
 
-1. Users can set a schedule for workflows through the user interface
-2. The schedule expression and next run time are stored in the database
-3. The cron service regularly checks for workflows that are due to run
+1. Users set a schedule through the workflow interface
+2. Schedule expression and next run time are stored in the database
+3. The cron service (both Vercel and browser-based) regularly checks for due workflows
 4. When a workflow executes, its next run time is automatically calculated and updated
-5. Automated executions continue at the scheduled intervals without manual intervention
+5. Scheduled executions continue reliably regardless of Vercel's cron limitations
 
 ## Security
 

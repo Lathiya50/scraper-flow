@@ -137,7 +137,7 @@ function WorkflowActions({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant={"outline"} size="sm">
-            <TooltipWrapper content="Mmore actions">
+            <TooltipWrapper content="More actions">
               <div className="flex items-center justify-center w-full h-full">
                 <MoreHorizontalIcon size={18} />
               </div>

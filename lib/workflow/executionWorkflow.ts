@@ -1,5 +1,6 @@
 import "server-only";
-import prisma from "../prisma";
+// import prisma from "../prisma";
+import prisma from "@/lib/prisma";
 import {
   ExecutionPhaseStatus,
   WorkflowExecutionStatus,
@@ -16,6 +17,8 @@ import { revalidatePath } from "next/cache";
 import { Edge } from "@xyflow/react";
 import { LogCollector } from "@/types/log";
 import { createLogCollector } from "../log";
+
+import { checkAndReserveWorkflowCredits } from "./creditCheck";
 
 export async function ExecutionWorkflow(executionId: string, nextRun?: Date) {
   const execution = await prisma.workflowExecution.findUnique({
@@ -35,6 +38,66 @@ export async function ExecutionWorkflow(executionId: string, nextRun?: Date) {
   let executionFailed = false;
   let creditsConsumed = 0;
 
+  // Calculate total credits required for this workflow
+  const totalCreditsRequired = execution.workflow.creditsCost;
+
+  // Pre-check credits availability for the entire workflow
+  const creditsCheck = await checkAndReserveWorkflowCredits(
+    execution.userId,
+    execution.workflowId,
+    totalCreditsRequired
+  );
+
+  // If we don't have enough credits, mark the execution as failed and early return
+  if (!creditsCheck.success) {
+    const logCollector = createLogCollector();
+    logCollector.error(
+      `Insufficient credits to run workflow. Required: ${totalCreditsRequired}, Available: ${
+        creditsCheck.userCredits || 0
+      }`
+    );
+
+    // Update execution status to show credit-related failure
+    await prisma.workflowExecution.update({
+      where: { id: executionId },
+      data: {
+        status: WorkflowExecutionStatus.FAILED,
+        completedAt: new Date(),
+        // Add a log entry to record the reason
+        phases: {
+          update: {
+            where: { id: execution.phases[0]?.id },
+            data: {
+              status: ExecutionPhaseStatus.FAILED,
+              completedAt: new Date(),
+              logs: {
+                create: {
+                  message: `Workflow execution failed - insufficient credits (Required: ${totalCreditsRequired}, Available: ${
+                    creditsCheck.userCredits || 0
+                  })`,
+                  logLevel: "error",
+                  timestamp: new Date(),
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    await prisma.workflow
+      .update({
+        where: { id: execution.workflowId, lastRunId: executionId },
+        data: { lastRunStatus: WorkflowExecutionStatus.FAILED },
+      })
+      .catch(() => {
+        /* ignore - workflow might have been deleted */
+      });
+
+    return;
+  }
+
+  // If we have enough credits, proceed with execution
   for (const phase of execution.phases) {
     const phaseExecution = await execitopnWorkflowPhase(
       phase,
@@ -279,17 +342,48 @@ async function decrementCredits(
   logCollector: LogCollector
 ) {
   try {
+    // Since we already checked credits upfront, we can directly decrement here
+    // But we still do a safety check just in case
+    const balance = await prisma.userBalance.findUnique({
+      where: { userId },
+      select: { credits: true },
+    });
+
+    if (!balance) {
+      logCollector.error(
+        `User balance record not found. Credits required: ${amount}`
+      );
+      return false;
+    }
+
+    if (balance.credits < amount) {
+      logCollector.error(
+        `Insufficient credits. Available: ${balance.credits}, Required: ${amount}`
+      );
+      return false;
+    }
+
+    // Proceed with decrementing credits
     await prisma.userBalance.update({
-      where: { userId, credits: { gte: amount } },
+      where: { userId },
       data: {
         credits: {
           decrement: amount,
         },
       },
     });
+    logCollector.info(
+      `Successfully deducted ${amount} credits. Remaining balance: ${
+        balance.credits - amount
+      }`
+    );
     return true;
   } catch (error) {
-    logCollector.error("insufficient credits");
+    logCollector.error(
+      `Failed to process credits: ${
+        error instanceof Error ? error.message : "Unknown error"
+      }`
+    );
     return false;
   }
 }

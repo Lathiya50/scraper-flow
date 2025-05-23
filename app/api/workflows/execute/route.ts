@@ -58,8 +58,21 @@ export async function GET(req: Request, res: Response) {
   }
 
   try {
-    const cron = parser.parseExpression(workflow.cron!, { utc: true });
-    const nextRun = cron.next().toDate();
+    // Determine if this is a cron-triggered execution
+    const isCronTrigger = workflow.cron !== null;
+    let nextRun = null;
+
+    // If it's a cron-triggered workflow, calculate the next execution time
+    if (isCronTrigger && workflow.cron) {
+      try {
+        const cron = parser.parseExpression(workflow.cron, { utc: true });
+        nextRun = cron.next().toDate();
+      } catch (error) {
+        console.error("Error parsing cron expression:", error);
+      }
+    }
+
+    // Create workflow execution record
     const execution = await prisma.workflowExecution.create({
       data: {
         workflowId,
@@ -67,7 +80,9 @@ export async function GET(req: Request, res: Response) {
         definition: workflow.definition,
         status: WorkflowExecutionStatus.PENDING,
         startedAt: new Date(),
-        trigger: WorkflowExcetionTrigger.CRON,
+        trigger: isCronTrigger
+          ? WorkflowExcetionTrigger.CRON
+          : WorkflowExcetionTrigger.MANUAL,
         phases: {
           create: executionPlan.flatMap((phase) => {
             return phase.nodes.flatMap((node) => {
@@ -83,9 +98,10 @@ export async function GET(req: Request, res: Response) {
         },
       },
     });
-    await ExecutionWorkflow(execution.id, nextRun);
+    await ExecutionWorkflow(execution.id, nextRun || undefined);
     return new Response(null, { status: 200 });
   } catch (e) {
+    console.error("Error executing workflow:", e);
     return Response.json({ error: "Internal server error" }, { status: 500 });
   }
 }

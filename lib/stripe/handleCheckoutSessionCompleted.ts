@@ -1,7 +1,8 @@
 import "server-only";
 import Stripe from "stripe";
 import { getCreditsPack, PackId } from "@/types/billing";
-import prisma from "../prisma";
+// import prisma from "../prisma";
+import prisma from "@/lib/prisma";
 
 export async function HandleCheckoutSessionCompleted(
   event: Stripe.Checkout.Session

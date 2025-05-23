@@ -7,6 +7,7 @@ import prisma from "@/lib/prisma";
 export async function HandleCheckoutSessionCompleted(
   event: Stripe.Checkout.Session
 ) {
+  console.log("Handling checkout session completed event");
   if (!event.metadata) {
     throw new Error("No metadata found");
   }
@@ -43,4 +44,5 @@ export async function HandleCheckoutSessionCompleted(
       currency: event.currency!,
     },
   });
+  console.log("Checkout session completed event handled successfully");
 }

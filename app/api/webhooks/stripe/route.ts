@@ -25,6 +25,7 @@ export async function POST(req: Request, res: Response) {
     switch (event?.type) {
       case "checkout.session.completed":
         // handle checkout session completed event
+        console.log(event?.type, "@event.data.object...", event.data.object);
         HandleCheckoutSessionCompleted(event.data.object);
         break;
       // case "payment_intent.payment_failed ":

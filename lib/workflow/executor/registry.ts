@@ -13,6 +13,8 @@ import { ReadPropertyFromJsonExecutor } from "./ReadPropertyFromJsonExecutor";
 import { AddPropertyToJsonExecutor } from "./AddPropertyToJsonExecutor";
 import { NavigateUrlExecutor } from "./NavigateUrlExecutor";
 import { ScrollToElementExecutor } from "./ScrollToElementExecutor";
+// Import the screenshot executor
+import { TakeScreenshotExecutor } from "./TakeScreenshotExecutor";
 
 type ExecutorFn<T extends WorkflowTask> = (
   environment: ExecutionEnvironment<T>
@@ -35,6 +37,7 @@ export const ExecutorRegistry: RegistryType = {
   ADD_PROPERTY_TO_JSON: AddPropertyToJsonExecutor,
   NAVIGATE_URL: NavigateUrlExecutor,
   SCROLL_TO_ELEMENT: ScrollToElementExecutor,
+  TAKE_SCREENSHOT: TakeScreenshotExecutor, // Screenshot task executor
 };
 
 // Extract the selector for the username fields, password field, and login button in a JSON object.

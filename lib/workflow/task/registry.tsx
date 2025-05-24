@@ -12,6 +12,7 @@ import { ReadPropertyFromJsonTask } from "./ReadPropertyFromJson";
 import { AddPropertyToJsonTask } from "./AddPropertyToJson";
 import { NavigateUrlTask } from "./NavigateUrl";
 import { ScrollToElementTask } from "./ScrollToElement";
+import { TakeScreenshotTask } from "./TakeScreenshot";
 
 type Registry = {
   [K in TaskType]: WorkflowTask & { type: K };
@@ -30,4 +31,5 @@ export const TaskRegistry: Registry = {
   ADD_PROPERTY_TO_JSON: AddPropertyToJsonTask,
   NAVIGATE_URL: NavigateUrlTask,
   SCROLL_TO_ELEMENT: ScrollToElementTask,
+  TAKE_SCREENSHOT: TakeScreenshotTask,
 };

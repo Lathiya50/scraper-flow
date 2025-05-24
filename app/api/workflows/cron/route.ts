@@ -84,9 +84,6 @@ export async function GET(req: Request, res: Response) {
             data: {
               nextRunAt,
               lastRunAt: creditCheckResult.canExecute ? now : undefined, // Only update lastRunAt if we actually ran the workflow
-              // lastRunStatus: creditCheckResult.canExecute
-              //   ? undefined
-              //   : WorkflowExecutionStatus.SKIPPED_INSUFFICIENT_CREDITS, // Record skip reason if applicable
             },
           });
         }

@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { DuplicateWorkflow } from "@/actions/workflows/duplicateWorkflow";
@@ -31,6 +31,7 @@ interface Props {
 }
 
 export default function DuplicateCreateWorkflowDialog({ workflowId }: Props) {
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const form = useForm<duplicateWorkflowSchemaType>({
     resolver: zodResolver(duplicateWorkflowSchema),
@@ -44,6 +45,7 @@ export default function DuplicateCreateWorkflowDialog({ workflowId }: Props) {
         id: "duplicate-workflow",
       });
       setOpen((prev) => !prev);
+      queryClient.invalidateQueries({ queryKey: ["workflows"] });
     },
     onError: () => {
       toast.error("Failed to create  duplicate workflow", {

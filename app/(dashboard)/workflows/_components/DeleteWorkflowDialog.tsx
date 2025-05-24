@@ -11,7 +11,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { DeleteWorkflow } from "@/actions/workflows/deleteWorkflow";
 
@@ -22,6 +22,7 @@ interface Props {
   workflowName: string;
 }
 function DeleteWorkflowDialog(props: Props) {
+  const queryClient = useQueryClient();
   const { open, setOpen, workflowName, workflowId } = props;
   const [confirmText, setConfirmText] = React.useState("");
 
@@ -32,6 +33,7 @@ function DeleteWorkflowDialog(props: Props) {
         id: workflowId,
       });
       setConfirmText("");
+      queryClient.invalidateQueries({ queryKey: ["workflows"] });
       // setOpen(false);
     },
     onError: () => {

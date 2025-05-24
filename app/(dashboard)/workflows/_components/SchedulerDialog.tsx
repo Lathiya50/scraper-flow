@@ -19,7 +19,7 @@ import {
 import CustomDialogHeader from "@/components/CustomDialogHeader";
 import { Input } from "@/components/ui/input";
 import { DialogClose } from "@radix-ui/react-dialog";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { UpdateWorkflowCron } from "@/actions/workflows/updateWorkflowCron";
 import { toast } from "sonner";
 import cronstrue from "cronstrue";
@@ -38,6 +38,7 @@ export default function SchedulerDialog(props: {
   const [readableSchedule, setReadableSchedule] = useState("");
   const [intervalValue, setIntervalValue] = useState("");
   const [intervalUnit, setIntervalUnit] = useState("m");
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     if (!schedule) {
@@ -79,21 +80,23 @@ export default function SchedulerDialog(props: {
       setValidSchedule(false);
     }
   }, [schedule]);
-
   const mutation = useMutation({
     mutationFn: UpdateWorkflowCron,
     onSuccess: () => {
       toast.success("Workflow scheduled successfully", { id: "cron" });
+      // Invalidate the workflows query to trigger a refetch
+      queryClient.invalidateQueries({ queryKey: ["workflows"] });
     },
     onError: (error) => {
       toast.error(error.message, { id: "cron" });
     },
   });
-
   const removeScheduleMutation = useMutation({
     mutationFn: RemoveWorkflowSchedule,
     onSuccess: () => {
       toast.success("Workflow updated successfully", { id: "cron" });
+      // Invalidate the workflows query to trigger a refetch
+      queryClient.invalidateQueries({ queryKey: ["workflows"] });
     },
     onError: (error) => {
       toast.error(error.message, { id: "cron" });

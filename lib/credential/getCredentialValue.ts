@@ -15,7 +15,6 @@ export async function getCredentialValue(
   if (!credentialId || !userId) {
     throw new Error("Credential ID and User ID are required");
   }
-
   const credential = await prisma.credential.findFirst({
     where: {
       id: credentialId,
@@ -27,7 +26,10 @@ export async function getCredentialValue(
     throw new Error("Credential not found");
   }
 
-  const decryptedCredential = decryptCredential(credential);
+  const decryptedCredential = decryptCredential({
+    ...credential,
+    description: credential.description ?? undefined,
+  });
   return formatCredentialForExecutor(decryptedCredential);
 }
 
@@ -41,7 +43,6 @@ export async function getCredentialValueByName(
   if (!credentialName || !userId) {
     throw new Error("Credential name and User ID are required");
   }
-
   const credential = await prisma.credential.findFirst({
     where: {
       name: credentialName,
@@ -53,6 +54,10 @@ export async function getCredentialValueByName(
     throw new Error("Credential not found");
   }
 
-  const decryptedCredential = decryptCredential(credential);
+  const decryptedCredential = decryptCredential({
+    ...credential,
+    description: credential.description ?? undefined,
+  });
+  return formatCredentialForExecutor(decryptedCredential);
   return formatCredentialForExecutor(decryptedCredential);
 }

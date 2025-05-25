@@ -3,6 +3,8 @@ import { stripe } from "@/lib/stripe/stripe";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 
+export const maxDuration = 60; // This function can run for a maximum of 60 seconds
+
 export async function POST(req: Request, res: Response) {
   try {
     const body = await req.text();

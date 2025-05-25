@@ -15,7 +15,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         {children}
       </ThemeProvider>
       <LocalCronRunner />
-      <ReactQueryDevtools initialIsOpen={false} />
+      {/* <ReactQueryDevtools initialIsOpen={false} /> */}
     </QueryClientProvider>
   );
 }

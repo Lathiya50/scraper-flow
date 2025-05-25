@@ -18,6 +18,7 @@ export const ExtractDataWithAITask = {
       name: "Credentials",
       type: TaskParamType.CREDENTIAL,
       required: true,
+      helperText: "API credentials for AI service",
     },
     {
       name: "Prompt",

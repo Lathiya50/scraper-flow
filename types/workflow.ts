@@ -1,6 +1,6 @@
 import { LucideProps } from "lucide-react";
 import React from "react";
-import { TaskParam, TaskType } from "./TaskType";
+import { TaskParam, TaskType, TaskCategory } from "./TaskType";
 import { AppNode } from "./appNode";
 
 export enum WorkflowStatus {
@@ -12,10 +12,12 @@ export type WorkflowTask = {
   label: string;
   icon: React.FC<LucideProps>;
   type: TaskType;
+  category?: TaskCategory;
   isEntryPoint?: boolean;
   inputs: TaskParam[];
   outputs: TaskParam[];
   credits: number;
+  description?: string;
 };
 
 export type WorkflowExecutionPlanPhase = {

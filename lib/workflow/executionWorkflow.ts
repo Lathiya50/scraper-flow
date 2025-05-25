@@ -19,6 +19,7 @@ import { LogCollector } from "@/types/log";
 import { createLogCollector } from "../log";
 
 import { checkAndReserveWorkflowCredits } from "./creditCheck";
+import { getCredentialValue } from "../credential/getCredentialValue";
 
 export async function ExecutionWorkflow(executionId: string, nextRun?: Date) {
   const execution = await prisma.workflowExecution.findUnique({
@@ -196,7 +197,7 @@ async function execitopnWorkflowPhase(
   let logCollector = createLogCollector();
   const startedAt = new Date();
   const node = JSON.parse(phase.node) as AppNode;
-  setupEnvironmentForPhase(node, environment, edges);
+  await setupEnvironmentForPhase(node, environment, edges, userId);
   await prisma.executionPhase.update({
     where: { id: phase.id },
     data: {
@@ -240,12 +241,16 @@ async function finalizePhase(
   const status = success
     ? ExecutionPhaseStatus.COMPLETED
     : ExecutionPhaseStatus.FAILED;
+
+  // Filter out BROWSER_INSTANCE outputs before serialization
+  const serializableOutputs = filterSerializableOutputs(outputs);
+
   await prisma.executionPhase.update({
     where: { id: phaseId },
     data: {
       status,
       completedAt: new Date(),
-      outputs: JSON.stringify(outputs),
+      outputs: JSON.stringify(serializableOutputs),
       creditsConsumed,
       logs: {
         createMany: {
@@ -258,6 +263,37 @@ async function finalizePhase(
       },
     },
   });
+}
+
+function filterSerializableOutputs(outputs: any): any {
+  if (!outputs || typeof outputs !== "object") {
+    return outputs;
+  }
+
+  const filtered = { ...outputs };
+
+  // Remove outputs that contain browser instances (pages, browsers, or functions)
+  Object.keys(filtered).forEach((key) => {
+    const value = filtered[key];
+    if (value && typeof value === "object") {
+      // Check if it looks like a browser instance (has common puppeteer methods/properties)
+      if (
+        typeof value.evaluate === "function" ||
+        typeof value.goto === "function" ||
+        typeof value.close === "function" ||
+        typeof value.newPage === "function" ||
+        value.constructor?.name === "CDPPage" ||
+        value.constructor?.name === "CDPBrowser" ||
+        value.constructor?.name === "Page" ||
+        value.constructor?.name === "Browser"
+      ) {
+        // Replace browser instances with a placeholder to indicate they were filtered
+        filtered[key] = "[Browser Instance - Not Serializable]";
+      }
+    }
+  });
+
+  return filtered;
 }
 
 async function executePhase(
@@ -276,10 +312,11 @@ async function executePhase(
   return await runFn(executionEnvironment);
 }
 
-function setupEnvironmentForPhase(
+async function setupEnvironmentForPhase(
   node: AppNode,
   environment: Environment,
-  edges: Edge[]
+  edges: Edge[],
+  userId: string
 ) {
   environment.phases[node.id] = {
     inputs: {},
@@ -290,7 +327,19 @@ function setupEnvironmentForPhase(
     if (input.type === TaskParamType.BROWSER_INSTANCE) continue;
     const inputVal = node.data.inputs[input.name];
     if (inputVal) {
-      environment.phases[node.id].inputs[input.name] = inputVal;
+      // Handle credential inputs by resolving them to formatted values
+      if (input.type === TaskParamType.CREDENTIAL) {
+        try {
+          const credentialValue = await getCredentialValue(inputVal, userId);
+          environment.phases[node.id].inputs[input.name] = credentialValue;
+        } catch (error) {
+          console.error(`Failed to resolve credential ${inputVal}: ${error}`);
+          // Continue execution but with undefined credential - executor will handle the error
+          environment.phases[node.id].inputs[input.name] = undefined;
+        }
+      } else {
+        environment.phases[node.id].inputs[input.name] = inputVal;
+      }
       continue;
     }
 

@@ -13,6 +13,14 @@ import { AddPropertyToJsonTask } from "./AddPropertyToJson";
 import { NavigateUrlTask } from "./NavigateUrl";
 import { ScrollToElementTask } from "./ScrollToElement";
 import { TakeScreenshotTask } from "./TakeScreenshot";
+import { WaitDelayTask } from "./WaitDelay";
+import { ExtractTableDataTask } from "./ExtractTableData";
+import { ConditionalLogicTask } from "./ConditionalLogic";
+import { DataTransformTask } from "./DataTransform";
+import { DownloadFileTask } from "./DownloadFile";
+import { SendEmailTask } from "./SendEmail";
+import { LoopTask } from "./Loop";
+import { DatabaseQueryTask } from "./DatabaseQuery";
 
 type Registry = {
   [K in TaskType]: WorkflowTask & { type: K };
@@ -32,4 +40,12 @@ export const TaskRegistry: Registry = {
   NAVIGATE_URL: NavigateUrlTask,
   SCROLL_TO_ELEMENT: ScrollToElementTask,
   TAKE_SCREENSHOT: TakeScreenshotTask,
+  WAIT_DELAY: WaitDelayTask,
+  EXTRACT_TABLE_DATA: ExtractTableDataTask,
+  CONDITIONAL_LOGIC: ConditionalLogicTask,
+  DATA_TRANSFORM: DataTransformTask,
+  DOWNLOAD_FILE: DownloadFileTask,
+  SEND_EMAIL: SendEmailTask,
+  LOOP: LoopTask,
+  DATABASE_QUERY: DatabaseQueryTask,
 };

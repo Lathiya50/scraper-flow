@@ -27,8 +27,8 @@ export const AddPropertyToJsonTask = {
   ] as const,
   outputs: [
     {
-      name: "Update JSON",
-      type: TaskParamType.BROWSER_INSTANCE,
+      name: "Updated JSON",
+      type: TaskParamType.STRING,
     },
   ] as const,
 } satisfies WorkflowTask;

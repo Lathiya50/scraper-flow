@@ -11,32 +11,34 @@ export async function ExtractDataWithAIExecutor(
     const credentials = environment.getInput("Credentials");
     if (!credentials) {
       environment.log.error("Input Credentials is required");
+      return false;
     }
     const promt = environment.getInput("Prompt");
     if (!promt) {
       environment.log.error("Input Prompt is required");
+      return false;
     }
     const content = environment.getInput("Content");
     if (!content) {
       environment.log.error("Input Content is required");
-    }
-    const credential = await prisma.credential.findUnique({
-      where: {
-        id: credentials,
-      },
-    });
-    if (!credential) {
-      environment.log.error("Invalid Credentials");
       return false;
-    }
-    const plainCredentialValue = await symmetricDecrypt(credential.value);
+    } // Extract API key from credentials (now properly formatted by credential system)
+    let apiKey: string;
+    try {
+      // Try to parse as JSON first (for structured API credentials)
+      const apiConfig = JSON.parse(credentials);
+      apiKey = apiConfig.apiKey || apiConfig.key;
 
-    if (!plainCredentialValue) {
-      environment.log.error("Cannot decrypt credential value");
-      return false;
+      if (!apiKey) {
+        environment.log.error("API key not found in structured credentials");
+        return false;
+      }
+    } catch {
+      // If parsing fails, treat credentials as plain API key string
+      apiKey = credentials;
     }
 
-    const openai = new OpenAI({ apiKey: plainCredentialValue });
+    const openai = new OpenAI({ apiKey });
 
     const response = await openai.chat.completions.create({
       model: "gpt-4o-mini",
@@ -61,10 +63,9 @@ export async function ExtractDataWithAIExecutor(
     environment.log.info(
       `Comletion token ${response.usage?.completion_tokens}`
     );
-
     const result = response.choices[0].message.content;
-    if (result) {
-      environment.log.error("empty response from AI");
+    if (!result) {
+      environment.log.error("Empty response from AI");
       return false;
     }
     environment.setOutput("Extracted data", result);

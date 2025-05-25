@@ -19,13 +19,17 @@ export async function CreateCredential(form: createCredentialSchemaType) {
     throw new Error("unauthorized");
   }
 
-  const encryptedValue = symmetricEncrypt(data.value);
+  // Convert the structured credential data to JSON string
+  const credentialValue = JSON.stringify(data.credentialData.data);
+  const encryptedValue = symmetricEncrypt(credentialValue);
 
   const result = await prisma.credential.create({
     data: {
       userId,
       name: data.name,
       value: encryptedValue,
+      type: data.credentialData.type,
+      description: data.description,
     },
   });
   if (!result) {

@@ -7,6 +7,10 @@ import { AppNode } from "@/types/appNode";
 import BrowserInstanceParam from "./param/BrowserInstanceParam";
 import SelectParam from "./param/SelectParam";
 import CredentialsParam from "./param/CredentialsParam";
+import NumberParam from "./param/NumberParam";
+import BooleanParam from "./param/BooleanParam";
+import TextareaParam from "./param/TextareaParam";
+import JsonParam from "./param/JsonParam";
 
 interface Props {
   param: TaskParam;
@@ -18,7 +22,6 @@ function NodeParamField({ param, nodeId, disabled }: Props) {
   const { updateNodeData, getNode } = useReactFlow();
   const node = getNode(nodeId) as AppNode;
   const value = node?.data?.inputs?.[param.name];
-
   const updateNodeParamValue = useCallback(
     (newValue: string) => {
       updateNodeData(nodeId, {
@@ -29,7 +32,7 @@ function NodeParamField({ param, nodeId, disabled }: Props) {
         },
       });
     },
-    [nodeId, updateNodeData, param.name, node?.data?.inputs]
+    [nodeId, updateNodeData, param.name, node.data]
   );
   switch (param.type) {
     case TaskParamType.STRING:
@@ -49,7 +52,6 @@ function NodeParamField({ param, nodeId, disabled }: Props) {
           updateNodeParamValue={updateNodeParamValue}
         />
       );
-
     case TaskParamType.SELECT:
       return (
         <SelectParam
@@ -62,6 +64,42 @@ function NodeParamField({ param, nodeId, disabled }: Props) {
     case TaskParamType.CREDENTIAL:
       return (
         <CredentialsParam
+          param={param}
+          value={value}
+          updateNodeParamValue={updateNodeParamValue}
+          disabled={disabled}
+        />
+      );
+    case TaskParamType.NUMBER:
+      return (
+        <NumberParam
+          param={param}
+          value={value}
+          updateNodeParamValue={updateNodeParamValue}
+          disabled={disabled}
+        />
+      );
+    case TaskParamType.BOOLEAN:
+      return (
+        <BooleanParam
+          param={param}
+          value={value}
+          updateNodeParamValue={updateNodeParamValue}
+          disabled={disabled}
+        />
+      );
+    case TaskParamType.TEXTAREA:
+      return (
+        <TextareaParam
+          param={param}
+          value={value}
+          updateNodeParamValue={updateNodeParamValue}
+          disabled={disabled}
+        />
+      );
+    case TaskParamType.JSON:
+      return (
+        <JsonParam
           param={param}
           value={value}
           updateNodeParamValue={updateNodeParamValue}

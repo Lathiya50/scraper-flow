@@ -1,13 +1,22 @@
 import { GetCredentialsForUser } from "@/actions/credentials/getCredentialsForUser";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { LockKeyholeIcon, Shield, ShieldOff } from "lucide-react";
+import {
+  LockKeyholeIcon,
+  Shield,
+  ShieldOff,
+  Mail,
+  Database,
+  Key,
+  Settings,
+} from "lucide-react";
 import React, { Suspense } from "react";
 import CreateCredentialDialog from "./_components/CreateCredentialDialog";
 import { formatDistanceToNow } from "date-fns";
 import { Card } from "@/components/ui/card";
 import DeleteCredentialDialog from "./_components/DeleteCredentialDialog";
-import { createAvatarScope } from "@radix-ui/react-avatar";
+import { Badge } from "@/components/ui/badge";
+import { CredentialType } from "@/schema/credential";
 
 function CredentialsPage() {
   return (
@@ -67,15 +76,76 @@ async function UserCredentials() {
         const createdAt = formatDistanceToNow(credential.createdAt, {
           addSuffix: true,
         });
+
+        // Get credential type info for display
+        const getCredentialTypeInfo = (type: string) => {
+          switch (type) {
+            case CredentialType.SMTP_EMAIL:
+              return {
+                icon: Mail,
+                label: "Gmail Account",
+                color: "bg-blue-100 text-blue-800",
+              };
+            case CredentialType.DATABASE:
+              return {
+                icon: Database,
+                label: "Database",
+                color: "bg-green-100 text-green-800",
+              };
+            case CredentialType.API_KEY:
+              return {
+                icon: Key,
+                label: "API Key",
+                color: "bg-yellow-100 text-yellow-800",
+              };
+            case CredentialType.CUSTOM:
+              return {
+                icon: Settings,
+                label: "Custom",
+                color: "bg-gray-100 text-gray-800",
+              };
+            default:
+              return {
+                icon: LockKeyholeIcon,
+                label: "Unknown",
+                color: "bg-gray-100 text-gray-800",
+              };
+          }
+        };
+
+        const typeInfo = getCredentialTypeInfo(
+          credential.type || CredentialType.CUSTOM
+        );
+        const TypeIcon = typeInfo.icon;
+
         return (
-          <Card key={credential.id} className="w-full p-4 flex justify-between">
-            <div className="flex gap-2 items-center">
-              <div className="rounded-full bg-primary/10 w-8 h-8 flex items-center justify-center">
-                <LockKeyholeIcon size={18} className="stroke-primary" />
+          <Card
+            key={credential.id}
+            className="w-full p-4 flex justify-between items-center"
+          >
+            <div className="flex gap-3 items-center">
+              <div className="rounded-full bg-primary/10 w-10 h-10 flex items-center justify-center">
+                <TypeIcon size={20} className="stroke-primary" />
               </div>
-              <div>
-                <p className="text-bold">{credential.name}</p>
-                <p className="text-sm text-muted-foreground">{createdAt}</p>
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-2">
+                  <p className="font-semibold">{credential.name}</p>
+                  <Badge
+                    variant="secondary"
+                    className={`text-xs ${typeInfo.color}`}
+                  >
+                    {typeInfo.label}
+                  </Badge>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <span>Created {createdAt}</span>
+                  {credential.description && (
+                    <>
+                      <span>•</span>
+                      <span>{credential.description}</span>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
             <DeleteCredentialDialog name={credential.name} />

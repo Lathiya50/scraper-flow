@@ -15,6 +15,15 @@ import { NavigateUrlExecutor } from "./NavigateUrlExecutor";
 import { ScrollToElementExecutor } from "./ScrollToElementExecutor";
 // Import the screenshot executor
 import { TakeScreenshotExecutor } from "./TakeScreenshotExecutor";
+// Import the new enhanced task executors
+import { WaitDelayExecutor } from "./WaitDelayExecutor";
+import { ExtractTableDataExecutor } from "./ExtractTableDataExecutor";
+import { ConditionalLogicExecutor } from "./ConditionalLogicExecutor";
+import { DataTransformExecutor } from "./DataTransformExecutor";
+import { DownloadFileExecutor } from "./DownloadFileExecutor";
+import { SendEmailExecutor } from "./SendEmailExecutor";
+import { LoopExecutor } from "./LoopExecutor";
+import { DatabaseQueryExecutor } from "./DatabaseQueryExecutor";
 
 type ExecutorFn<T extends WorkflowTask> = (
   environment: ExecutionEnvironment<T>
@@ -37,7 +46,15 @@ export const ExecutorRegistry: RegistryType = {
   ADD_PROPERTY_TO_JSON: AddPropertyToJsonExecutor,
   NAVIGATE_URL: NavigateUrlExecutor,
   SCROLL_TO_ELEMENT: ScrollToElementExecutor,
-  TAKE_SCREENSHOT: TakeScreenshotExecutor, // Screenshot task executor
+  TAKE_SCREENSHOT: TakeScreenshotExecutor,
+  WAIT_DELAY: WaitDelayExecutor,
+  EXTRACT_TABLE_DATA: ExtractTableDataExecutor,
+  CONDITIONAL_LOGIC: ConditionalLogicExecutor,
+  DATA_TRANSFORM: DataTransformExecutor,
+  DOWNLOAD_FILE: DownloadFileExecutor,
+  SEND_EMAIL: SendEmailExecutor,
+  LOOP: LoopExecutor,
+  DATABASE_QUERY: DatabaseQueryExecutor,
 };
 
 // Extract the selector for the username fields, password field, and login button in a JSON object.

@@ -44,6 +44,7 @@ import { LogLevel } from "@/types/log";
 import PhaseStatusBadge from "./PhaseStatusBadge";
 import ReactCountUpWrapper from "@/components/ReactCountUpWrapper";
 import ScreenshotDownload from "@/components/screenshot/ScreenshotDownload";
+import FileDownload from "@/components/file/FileDownload";
 
 type ExecutionData = Awaited<ReturnType<typeof GetWorkflowExecutionWithPhases>>;
 interface Props {
@@ -269,6 +270,14 @@ function ParamaterViews({
     params["Screenshot"].startsWith("data:image/");
   const screenshotName = (params && params["Screenshot name"]) || "screenshot";
 
+  // Check if this is a file data output
+  const hasFileData =
+    params &&
+    params["File data"] &&
+    typeof params["File data"] === "string" &&
+    params["File data"].length > 0;
+  const fileName = (params && params["File name"]) || "downloaded_file";
+
   return (
     <Card>
       <CardHeader className="rounded-lg rounded-b-none border-b py-4 bg-gray-50 dark:bg-background">
@@ -294,22 +303,40 @@ function ParamaterViews({
             </div>
           )}
 
+          {/* Show file download if this is a file data output */}
+          {title === "Outputs" && hasFileData && (
+            <div className="mb-4">
+              <h3 className="text-sm font-medium mb-2">File Download</h3>
+              <FileDownload
+                base64Data={params["File data"]}
+                fileName={fileName}
+              />
+            </div>
+          )}
+
           {params &&
-            Object.entries(params).map(([key, value]) => (
-              <div
-                key={key}
-                className="flex justify-between items-center space-y-1"
-              >
-                <p className="text-sm text-muted-foreground flex-1 base-1/3">
-                  {key}
-                </p>
-                <Input
-                  readOnly
-                  className="flex-1 base-2/3"
-                  value={value as string}
-                />
-              </div>
-            ))}
+            Object.entries(params).map(([key, value]) => {
+              // Skip displaying File data in the regular input field since we show it as a download
+              if (key === "File data" && title === "Outputs" && hasFileData) {
+                return null;
+              }
+
+              return (
+                <div
+                  key={key}
+                  className="flex justify-between items-center space-y-1"
+                >
+                  <p className="text-sm text-muted-foreground flex-1 base-1/3">
+                    {key}
+                  </p>
+                  <Input
+                    readOnly
+                    className="flex-1 base-2/3"
+                    value={value as string}
+                  />
+                </div>
+              );
+            })}
         </div>
       </CardContent>
     </Card>

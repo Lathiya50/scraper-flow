@@ -6,7 +6,6 @@ import {
   Shield,
   ShieldOff,
   Mail,
-  Database,
   Key,
   Settings,
 } from "lucide-react";
@@ -85,12 +84,6 @@ async function UserCredentials() {
                 icon: Mail,
                 label: "Gmail Account",
                 color: "bg-blue-100 text-blue-800",
-              };
-            case CredentialType.DATABASE:
-              return {
-                icon: Database,
-                label: "Database",
-                color: "bg-green-100 text-green-800",
               };
             case CredentialType.API_KEY:
               return {

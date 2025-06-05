@@ -90,7 +90,7 @@ model Credential {
   userId String
   name   String
   value  String // This will store the encrypted JSON credential data
-  type   String // The credential type (smtp_email, database, api_key, custom)
+  type   String // The credential type (smtp_email, api_key, custom)
 
   description String?
 

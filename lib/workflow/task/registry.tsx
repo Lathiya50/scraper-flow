@@ -20,7 +20,6 @@ import { DataTransformTask } from "./DataTransform";
 import { DownloadFileTask } from "./DownloadFile";
 import { SendEmailTask } from "./SendEmail";
 import { LoopTask } from "./Loop";
-import { DatabaseQueryTask } from "./DatabaseQuery";
 
 type Registry = {
   [K in TaskType]: WorkflowTask & { type: K };
@@ -47,5 +46,4 @@ export const TaskRegistry: Registry = {
   DOWNLOAD_FILE: DownloadFileTask,
   SEND_EMAIL: SendEmailTask,
   LOOP: LoopTask,
-  DATABASE_QUERY: DatabaseQueryTask,
 };

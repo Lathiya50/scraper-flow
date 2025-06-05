@@ -73,37 +73,6 @@ export function formatCredentialForExecutor(
         secure: smtpSettings.secure,
       });
 
-    case CredentialType.DATABASE:
-      // Format for DatabaseQueryExecutor
-      if (credential.data.connectionString) {
-        return JSON.stringify({
-          type: credential.data.type,
-          connectionString: credential.data.connectionString,
-        });
-      } else {
-        // Build connection string from individual components
-        let connectionString = "";
-        const { type, host, port, database, username, password } =
-          credential.data;
-
-        switch (type) {
-          case "postgresql":
-            connectionString = `postgresql://${username}:${password}@${host}:${port}/${database}`;
-            break;
-          case "mysql":
-            connectionString = `mysql://${username}:${password}@${host}:${port}/${database}`;
-            break;
-          case "sqlite":
-            connectionString = database; // For SQLite, database is the file path
-            break;
-        }
-
-        return JSON.stringify({
-          type: credential.data.type,
-          connectionString,
-        });
-      }
-
     case CredentialType.API_KEY:
       // Format for API key usage
       return JSON.stringify({
@@ -133,15 +102,6 @@ export function getCredentialDisplayInfo(credential: DecryptedCredential) {
         icon: "Mail",
         subtitle: "Gmail Account",
         fields: ["Gmail Address"],
-      };
-
-    case CredentialType.DATABASE:
-      return {
-        icon: "Database",
-        subtitle: credential.data.type.toUpperCase(),
-        fields: credential.data.connectionString
-          ? ["Type", "Connection String"]
-          : ["Type", "Host", "Database", "Username"],
       };
 
     case CredentialType.API_KEY:

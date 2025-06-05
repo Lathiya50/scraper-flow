@@ -64,7 +64,6 @@ function TaskMenu() {
             "storage",
             "advanced",
             "communication",
-            "database",
           ]}
         >
           <AccordionItem value="interactions">
@@ -130,18 +129,10 @@ function TaskMenu() {
           <AccordionItem value="communication">
             <AccordionTrigger className="font-bold">
               Communication
-            </AccordionTrigger>
+            </AccordionTrigger>{" "}
             <AccordionContent className="flex flex-col gap-1">
               <TaskMenuBtn taskType={TaskType.SEND_EMAIL} />
             </AccordionContent>
-          </AccordionItem>
-          <AccordionItem value="database">
-            <AccordionTrigger className="font-bold">
-              Database operations
-            </AccordionTrigger>
-            <AccordionContent className="flex flex-col gap-1">
-              <TaskMenuBtn taskType={TaskType.DATABASE_QUERY} />
-            </AccordionContent>{" "}
           </AccordionItem>
         </Accordion>
       </div>

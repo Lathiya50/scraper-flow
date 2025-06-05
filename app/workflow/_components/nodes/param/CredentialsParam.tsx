@@ -16,7 +16,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { GetCredentialsForUser } from "@/actions/credentials/getCredentialsForUser";
 import { Badge } from "@/components/ui/badge";
-import { Mail, Database, Key, Settings, ShieldCheck } from "lucide-react";
+import { Mail, Key, Settings, ShieldCheck } from "lucide-react";
 import { CredentialType, CredentialTypeValue } from "@/schema/credential";
 
 export default function CredentialsParam({
@@ -35,8 +35,6 @@ export default function CredentialsParam({
     switch (type) {
       case CredentialType.SMTP_EMAIL:
         return <Mail className="h-4 w-4" />;
-      case CredentialType.DATABASE:
-        return <Database className="h-4 w-4" />;
       case CredentialType.API_KEY:
         return <Key className="h-4 w-4" />;
       case CredentialType.CUSTOM:
@@ -49,8 +47,6 @@ export default function CredentialsParam({
     switch (type) {
       case CredentialType.SMTP_EMAIL:
         return "Gmail";
-      case CredentialType.DATABASE:
-        return "Database";
       case CredentialType.API_KEY:
         return "API Key";
       case CredentialType.CUSTOM:

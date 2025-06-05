@@ -1,6 +1,6 @@
 # Scrape Flow
 
-Scrape Flow is a comprehensive web scraping and automation platform that allows users to create, schedule, and manage sophisticated web scraping workflows with an intuitive visual interface. This application provides a powerful yet user-friendly way to extract data from websites, process it with AI, perform complex data transformations, and deliver results through multiple channels including webhooks, email, and database storage.
+Scrape Flow is a comprehensive web scraping and automation platform that allows users to create, schedule, and manage sophisticated web scraping workflows with an intuitive visual interface. This application provides a powerful yet user-friendly way to extract data from websites, process it with AI, perform complex data transformations, and deliver results through multiple channels including webhooks and email.
 
 ## Table of Contents
 - [Features](#features)
@@ -33,7 +33,6 @@ Scrape Flow is a comprehensive web scraping and automation platform that allows 
 ### Advanced Features
 - **Conditional Logic**: Dynamic workflow paths based on data conditions
 - **Loop Processing**: Iterate over data sets with configurable loop controls
-- **Database Integration**: Direct database queries and data storage
 - **Email Automation**: Send rich HTML/text emails with attachments
 - **File Downloads**: Automated file downloading and processing
 - **Screenshot Capture**: Full-page and viewport screenshots with quality controls
@@ -81,9 +80,8 @@ Scrape Flow is a comprehensive web scraping and automation platform that allows 
 - **Send Email** (3 credits): Send HTML/text emails with attachment support
 - **Deliver via Webhook** (1 credit): Send data to external APIs and services
 
-### Storage & Database (2 Tasks)
+### Storage & File Operations (1 Task)
 - **Download File** (3 credits): Download and process files from URLs
-- **Database Query** (2 credits): Execute SQL queries and store results
 
 ### AI & Advanced (1 Task)
 - **Extract Data with AI** (4 credits): Leverage AI for complex data extraction scenarios
@@ -109,11 +107,6 @@ Scrape Flow is a comprehensive web scraping and automation platform that allows 
 - **AI Integration**: OpenAI
 - **Email Service**: Resend
 
-### Database
-- **Primary Database**: PostgreSQL
-- **Schema Management**: Prisma Migrations
-- **Query Builder**: Custom query execution for Database Query tasks
-
 ### Infrastructure
 - **Hosting**: Vercel
 - **Cron Jobs**: Vercel Cron + Browser-based hybrid system
@@ -128,7 +121,7 @@ Experience Scrape Flow in action at our [Live Demo](https://scrape-flow-demo.ver
 
 ### Prerequisites
 - Node.js (v18 or higher)
-- PostgreSQL database
+- PostgreSQL database (for application data storage)
 - Clerk account (for authentication)
 - Stripe account (for payments)
 - OpenAI API key (for AI features)
@@ -246,7 +239,7 @@ To overcome platform limitations, Scrape Flow implements a unique hybrid schedul
 ### Credit Costs by Task Type
 - **High Cost (5 credits)**: Launch Browser
 - **Medium Cost (3-4 credits)**: AI Extraction, Screenshots, File Downloads, Email Sending
-- **Standard Cost (2 credits)**: Data extraction, Database queries, Navigation
+- **Standard Cost (2 credits)**: Data extraction, Navigation
 - **Low Cost (1 credit)**: Simple operations, waits, property manipulation
 
 ## Security & Credentials
@@ -376,7 +369,7 @@ NEXT_PUBLIC_APP_URL=https://your-domain.com
 ### Vercel Deployment (Recommended)
 1. **Repository Setup**: Connect your GitHub repository to Vercel
 2. **Environment Configuration**: Add all required environment variables in Vercel dashboard
-3. **Database Setup**: Configure PostgreSQL database (Vercel Postgres recommended)
+3. **Database Setup**: Configure PostgreSQL database for application data (Vercel Postgres recommended)
 4. **Deployment**: Deploy the application through Vercel interface
 5. **Cron Configuration**: Verify `vercel.json` cron configuration is active
 
@@ -387,7 +380,7 @@ NEXT_PUBLIC_APP_URL=https://your-domain.com
 4. **Start**: `npm start` or use process manager like PM2
 
 ### Post-Deployment Checklist
-- [ ] Verify database connections
+- [ ] Verify application database connections
 - [ ] Test authentication flow
 - [ ] Confirm Stripe webhook endpoints
 - [ ] Validate cron job execution
@@ -440,9 +433,6 @@ npx prisma generate      # Generate Prisma client
 npm run dev             # Start development server
 npm run build          # Build for production
 npm run start          # Start production server
-
-# Database queries (custom command)
-npm run queries        # Run custom database queries
 ```
 
 ---

@@ -20,7 +20,6 @@ export enum TaskType {
   DOWNLOAD_FILE = "DOWNLOAD_FILE",
   SEND_EMAIL = "SEND_EMAIL",
   LOOP = "LOOP",
-  DATABASE_QUERY = "DATABASE_QUERY",
 }
 
 export enum TaskCategory {
@@ -33,7 +32,6 @@ export enum TaskCategory {
   AI = "AI",
   ADVANCED = "ADVANCED",
   COMMUNICATION = "COMMUNICATION",
-  DATABASE = "DATABASE",
 }
 
 export enum TaskParamType {

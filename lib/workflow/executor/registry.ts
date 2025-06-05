@@ -23,7 +23,6 @@ import { DataTransformExecutor } from "./DataTransformExecutor";
 import { DownloadFileExecutor } from "./DownloadFileExecutor";
 import { SendEmailExecutor } from "./SendEmailExecutor";
 import { LoopExecutor } from "./LoopExecutor";
-import { DatabaseQueryExecutor } from "./DatabaseQueryExecutor";
 
 type ExecutorFn<T extends WorkflowTask> = (
   environment: ExecutionEnvironment<T>
@@ -54,7 +53,6 @@ export const ExecutorRegistry: RegistryType = {
   DOWNLOAD_FILE: DownloadFileExecutor,
   SEND_EMAIL: SendEmailExecutor,
   LOOP: LoopExecutor,
-  DATABASE_QUERY: DatabaseQueryExecutor,
 };
 
 // Extract the selector for the username fields, password field, and login button in a JSON object.

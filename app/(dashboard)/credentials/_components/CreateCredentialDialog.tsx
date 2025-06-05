@@ -1,14 +1,7 @@
 "use client";
 import React, { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Loader2,
-  ShieldEllipsis,
-  Mail,
-  Database,
-  Key,
-  Settings,
-} from "lucide-react";
+import { Loader2, ShieldEllipsis, Mail, Key, Settings } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import CustomDialogHeader from "@/components/CustomDialogHeader";
@@ -121,17 +114,6 @@ export default function CreateCredentialDialog(props: Props) {
           password: "",
         });
         break;
-      case CredentialType.DATABASE:
-        form.setValue("credentialData.data", {
-          type: "postgresql",
-          host: "",
-          port: 5432,
-          database: "",
-          username: "",
-          password: "",
-          connectionString: "",
-        });
-        break;
       case CredentialType.API_KEY:
         form.setValue("credentialData.data", {
           apiKey: "",
@@ -147,19 +129,12 @@ export default function CreateCredentialDialog(props: Props) {
         break;
     }
   };
-
   const credentialTypes = [
     {
       value: CredentialType.SMTP_EMAIL,
       label: "Gmail Account",
       description: "Connect your Gmail account for sending emails (Gmail only)",
       icon: Mail,
-    },
-    {
-      value: CredentialType.DATABASE,
-      label: "Database",
-      description: "Database connection credentials",
-      icon: Database,
     },
     {
       value: CredentialType.API_KEY,
@@ -261,146 +236,6 @@ export default function CreateCredentialDialog(props: Props) {
                 </FormItem>
               )}
             />
-          </div>
-        );
-
-      case CredentialType.DATABASE:
-        return (
-          <div className="space-y-4">
-            <FormField
-              control={form.control}
-              name="credentialData.data.type"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Database Type *</FormLabel>
-                  <Select
-                    onValueChange={field.onChange}
-                    defaultValue={field.value}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select database type" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="postgresql">PostgreSQL</SelectItem>
-                      <SelectItem value="mysql">MySQL</SelectItem>
-                      <SelectItem value="sqlite">SQLite</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="credentialData.data.connectionString"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Connection String</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder="postgresql://username:password@localhost:5432/database"
-                      className="resize-none"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    Full connection string (optional if individual fields are
-                    provided)
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <div className="text-sm text-muted-foreground text-center">
-              OR provide individual connection details
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="credentialData.data.host"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Host</FormLabel>
-                    <FormControl>
-                      <Input placeholder="localhost" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="credentialData.data.port"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Port</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        placeholder="5432"
-                        {...field}
-                        onChange={(e) =>
-                          field.onChange(parseInt(e.target.value) || 0)
-                        }
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <FormField
-              control={form.control}
-              name="credentialData.data.database"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Database Name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="my_database" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="credentialData.data.username"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Username</FormLabel>
-                    <FormControl>
-                      <Input placeholder="db_user" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="credentialData.data.password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Password</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="password"
-                        placeholder="db_password"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
           </div>
         );
 

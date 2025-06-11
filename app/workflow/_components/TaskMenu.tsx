@@ -124,6 +124,7 @@ function TaskMenu() {
               <TaskMenuBtn taskType={TaskType.CONDITIONAL_LOGIC} />
               <TaskMenuBtn taskType={TaskType.DATA_TRANSFORM} />
               <TaskMenuBtn taskType={TaskType.LOOP} />
+              <TaskMenuBtn taskType={TaskType.FILTER_DATA} />
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="communication">

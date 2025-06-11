@@ -20,6 +20,7 @@ export enum TaskType {
   DOWNLOAD_FILE = "DOWNLOAD_FILE",
   SEND_EMAIL = "SEND_EMAIL",
   LOOP = "LOOP",
+  FILTER_DATA = "FILTER_DATA",
 }
 
 export enum TaskCategory {

@@ -9,7 +9,17 @@ export async function ConditionalLogicExecutor(
     const operator = environment.getInput("Operator");
     const rightValue = environment.getInput("Value 2");
 
-    if (leftValue === undefined || leftValue === null) {
+    // The task's operator values are "empty"/"not_empty"; the older
+    // "is_empty"/"is_not_empty" names are kept working
+    const isEmptyCheck = [
+      "empty",
+      "not_empty",
+      "is_empty",
+      "is_not_empty",
+    ].includes(operator);
+
+    // A missing value counts as empty for the empty checks
+    if (!isEmptyCheck && (leftValue === undefined || leftValue === null)) {
       environment.log.error("Input Left value is required");
       return false;
     }
@@ -19,7 +29,8 @@ export async function ConditionalLogicExecutor(
       return false;
     }
 
-    if (rightValue === undefined || rightValue === null) {
+    // Value 2 is optional in the task and not used by the empty checks
+    if (!isEmptyCheck && (rightValue === undefined || rightValue === null)) {
       environment.log.error("Input Right value is required");
       return false;
     }
@@ -30,7 +41,6 @@ export async function ConditionalLogicExecutor(
 
     let result = false;
 
-    // Convert values to appropriate types for comparison
     const left = parseValue(leftValue);
     const right = parseValue(rightValue);
 
@@ -58,6 +68,11 @@ export async function ConditionalLogicExecutor(
           .toLowerCase()
           .includes(String(right).toLowerCase());
         break;
+      case "not_contains":
+        result = !String(left)
+          .toLowerCase()
+          .includes(String(right).toLowerCase());
+        break;
       case "starts_with":
         result = String(left)
           .toLowerCase()
@@ -68,19 +83,31 @@ export async function ConditionalLogicExecutor(
           .toLowerCase()
           .endsWith(String(right).toLowerCase());
         break;
+      // Check the raw text: parsed, "0" and "false" would look empty
+      case "empty":
       case "is_empty":
-        result = !left || String(left).trim() === "";
+        result = String(leftValue ?? "").trim() === "";
         break;
+      case "not_empty":
       case "is_not_empty":
-        result = !!left && String(left).trim() !== "";
+        result = String(leftValue ?? "").trim() !== "";
         break;
       default:
         environment.log.error(`Unknown operator: ${operator}`);
         return false;
     }
 
-    environment.setOutput("Result", result);
     environment.log.info(`Condition result: ${result}`);
+
+    // Pass Value 1 through so guarded steps can be connected after this node
+    environment.setOutput("Value", leftValue ?? "");
+
+    // A false condition gates the run: it ends here as a success and the
+    // remaining phases don't run
+    if (!result) {
+      environment.log.info("Condition not met — stopping the run");
+      environment.stopRun();
+    }
 
     return true;
   } catch (e: any) {
@@ -91,17 +118,15 @@ export async function ConditionalLogicExecutor(
 
 function parseValue(value: any): any {
   if (typeof value === "string") {
-    // Try to parse as number
+    // Try to parse as number ("" and spaces would otherwise become 0)
     const numValue = Number(value);
-    if (!isNaN(numValue)) {
+    if (value.trim() !== "" && !isNaN(numValue)) {
       return numValue;
     }
 
-    // Try to parse as boolean
     if (value.toLowerCase() === "true") return true;
     if (value.toLowerCase() === "false") return false;
 
-    // Return as string
     return value;
   }
 

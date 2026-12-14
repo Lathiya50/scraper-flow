@@ -44,12 +44,15 @@ function PeriodSelector({
         router.push(`?${params.toString()}`);
       }}
     >
-      <SelectTrigger className="w-[180px]">
+      <SelectTrigger className="w-[180px] bg-card">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {periods.map((period, index) => (
-          <SelectItem key={index} value={`${period.month}-${period.year}`}>
+        {periods.map((period) => (
+          <SelectItem
+            key={`${period.month}-${period.year}`}
+            value={`${period.month}-${period.year}`}
+          >
             {`${MONTH_NAMES[period.month]} ${period.year}`}
           </SelectItem>
         ))}

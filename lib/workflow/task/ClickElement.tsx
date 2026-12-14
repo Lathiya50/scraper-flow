@@ -4,9 +4,9 @@ import { MousePointerClick } from "lucide-react";
 
 export const ClickElementTask = {
   type: TaskType.CLICK_ELEMENT,
-  label: "Click Element",
+  label: "Click element",
   icon: (props) => (
-    <MousePointerClick className="stroke-orange-400" {...props} />
+    <MousePointerClick {...props} />
   ),
   isEntryPoint: false,
   credits: 1,

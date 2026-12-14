@@ -12,7 +12,9 @@ import { MobileSidebar } from "./Sidebar";
 
 function BreadcrumbHeader() {
   const pathName = usePathname();
-  const paths = pathName === "/" ? [""] : pathName.split("/");
+  // Every app page starts with a "home" crumb (/home); /home itself is just that
+  const segments = pathName.split("/").filter(Boolean);
+  const paths = segments[0] === "home" ? segments : ["home", ...segments];
   return (
     <div className="flex items-center flex-start">
       <MobileSidebar />
@@ -21,8 +23,15 @@ function BreadcrumbHeader() {
           {paths.map((path, index) => (
             <React.Fragment key={index}>
               <BreadcrumbItem>
-                <BreadcrumbLink className="capitalize" href={`/${path}`}>
-                  {path === "" ? "home" : path}
+                <BreadcrumbLink
+                  className={
+                    index === paths.length - 1
+                      ? "capitalize text-foreground"
+                      : "capitalize"
+                  }
+                  href={`/${path}`}
+                >
+                  {path}
                 </BreadcrumbLink>
               </BreadcrumbItem>
               {index !== paths.length - 1 && <BreadcrumbSeparator />}

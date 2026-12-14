@@ -3,19 +3,35 @@ import { useState } from "react";
 import { ThemeProvider } from "next-themes";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import NextTopLoader from "nextjs-toploader";
-import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
-import { LocalCronRunner } from "../LocalCronRunner";
+
+function makeQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        // Data stays fresh for 30s, so focusing the tab or remounting a
+        // component does not refetch (and re-animate) everything at once.
+        // Polling (refetchInterval) and invalidateQueries are unaffected.
+        staleTime: 30 * 1000,
+      },
+    },
+  });
+}
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
-  const [queryClient] = useState(() => new QueryClient());
+  // Created once per browser session, not on every render
+  const [queryClient] = useState(makeQueryClient);
   return (
     <QueryClientProvider client={queryClient}>
-      <NextTopLoader color="#10b981" showSpinner={false} />
-      <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+      <NextTopLoader color="hsl(var(--primary))" showSpinner={false} />
+      <ThemeProvider
+        attribute="class"
+        defaultTheme="system"
+        enableSystem
+        // Switching theme should not animate every surface's colours
+        disableTransitionOnChange
+      >
         {children}
       </ThemeProvider>
-      <LocalCronRunner />
-      {/* <ReactQueryDevtools initialIsOpen={false} /> */}
     </QueryClientProvider>
   );
 }

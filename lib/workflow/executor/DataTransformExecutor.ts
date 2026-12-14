@@ -34,10 +34,12 @@ export async function DataTransformExecutor(
           environment.log.error("Find text is required for replace operation");
           return false;
         }
-        result = result.replace(new RegExp(findText, "g"), replaceWith || "");
+        // Plain text, not a regex: "." or "(" must match literally
+        result = result.split(findText).join(replaceWith || "");
         break;
       case "extract_numbers":
-        const numbers = result.match(/\d+/g);
+        // Keep decimals whole: "19.99" is one number, not "19, 99"
+        const numbers = result.match(/\d+(?:\.\d+)?/g);
         result = numbers ? numbers.join(", ") : "";
         break;
       case "extract_emails":

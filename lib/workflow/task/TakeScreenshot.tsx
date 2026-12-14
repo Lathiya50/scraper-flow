@@ -2,18 +2,11 @@ import { TaskParamType, TaskType } from "@/types/TaskType";
 import { WorkflowTask } from "@/types/workflow";
 import { CameraIcon, LucideProps } from "lucide-react";
 
-/**
- * Take Screenshot Task
- *
- * This task captures a screenshot of the current web page and returns it as a base64-encoded
- * image string that can be used in other tasks or delivered via webhook. The screenshot can be
- * of the entire page or just the visible area.
- */
 export const TakeScreenshotTask = {
   type: TaskType.TAKE_SCREENSHOT,
-  label: "Take Screenshot",
+  label: "Take screenshot",
   icon: (props: LucideProps) => (
-    <CameraIcon className="stroke-indigo-400" {...props} />
+    <CameraIcon {...props} />
   ),
   isEntryPoint: false,
   credits: 3,
@@ -29,8 +22,8 @@ export const TakeScreenshotTask = {
       required: true,
       hideHandle: true,
       options: [
-        { value: "true", label: "Yes (Entire page)" },
-        { value: "false", label: "No (Visible area only)" },
+        { value: "true", label: "Yes (entire page)" },
+        { value: "false", label: "No (visible area only)" },
       ],
     },
     {

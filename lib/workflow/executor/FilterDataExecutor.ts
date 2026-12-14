@@ -30,8 +30,13 @@ export async function FilterDataExecutor(
       }
 
       return Object.values(item).some((value) => {
-        if (typeof value === "string") {
-          return value.toLowerCase().includes(lowerCaseQuery);
+        // Numbers and booleans are matched by their text too
+        if (
+          typeof value === "string" ||
+          typeof value === "number" ||
+          typeof value === "boolean"
+        ) {
+          return String(value).toLowerCase().includes(lowerCaseQuery);
         }
         return false;
       });

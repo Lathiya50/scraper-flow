@@ -42,5 +42,6 @@ export async function UnpublishWorkflow(id: string) {
       creditsCost: 0,
     },
   });
-  revalidatePath(`/workflows/editor/${id}`);
+  revalidatePath(`/workflow/editor/${id}`);
+  revalidatePath("/workflows");
 }

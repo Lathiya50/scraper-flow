@@ -9,6 +9,7 @@ import ExecuteBtn from "./ExecuteBtn";
 import NavigationTabs from "./NavigationTabs";
 import PublishBtn from "./PublishBtn";
 import UnpublishBtn from "./UnpublishBtn";
+import LiveRunStatus from "./LiveRunStatus";
 
 interface Props {
   title: string;
@@ -26,27 +27,33 @@ function Topbar({
 }: Props) {
   const router = useRouter();
   return (
-    <header className="flex p-2 border-b-2 border-separate justify-between w-full h-[60px] sticky top-0 bg-background z-10">
-      <div className="flex gap-1 flex-1">
+    <header className="sticky top-0 z-10 grid h-14 w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b bg-sidebar px-3">
+      <div className="flex min-w-0 items-center gap-2">
         <TooltipWrapper content="Back">
-          <Button variant={"ghost"} size={"icon"} onClick={() => router.back()}>
-            <ChevronLeftIcon size={20} />
+          <Button
+            variant={"ghost"}
+            size={"icon"}
+            className="h-8 w-8 shrink-0 text-muted-foreground"
+            onClick={() => router.back()}
+            aria-label="Back"
+          >
+            <ChevronLeftIcon size={16} strokeWidth={1.5} />
           </Button>
         </TooltipWrapper>
-        <div>
-          <p className="font-bold text-ellipsis truncate">{title}</p>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium leading-5">{title}</p>
           {subtitle && (
-            <p className="text-xs text-muted-foreground text-ellipsis truncate">
+            <p className="truncate font-mono text-[11px] leading-4 text-muted-foreground">
               {subtitle}
             </p>
           )}
         </div>
       </div>
       <NavigationTabs workflowId={workflowId} />
-      <div className="flex gap-1 flex-1 justify-end">
+      <div className="flex items-center justify-end gap-2">
         {hideButtons === false && (
           <>
-            <ExecuteBtn workflowId={workflowId} />
+            <LiveRunStatus workflowId={workflowId} />
             {isPublished && <UnpublishBtn workflowId={workflowId} />}
             {!isPublished && (
               <>
@@ -54,6 +61,7 @@ function Topbar({
                 <PublishBtn workflowId={workflowId} />
               </>
             )}
+            <ExecuteBtn workflowId={workflowId} isPublished={isPublished} />
           </>
         )}
       </div>

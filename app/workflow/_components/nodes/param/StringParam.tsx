@@ -1,9 +1,16 @@
 "use client";
 import React, { useEffect, useId, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { ParamProps } from "@/types/appNode";
+import {
+  ParamHelper,
+  ParamLabel,
+  paramFieldClass,
+  paramTextareaClass,
+  isMonoParam,
+} from "./ParamLabel";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
 function StringParam({
   param,
@@ -11,11 +18,11 @@ function StringParam({
   updateNodeParamValue,
   disabled,
 }: ParamProps) {
-  const [internalValue, setInternalValue] = useState(value);
+  const [internalValue, setInternalValue] = useState(value ?? "");
   const id = useId();
 
   useEffect(() => {
-    setInternalValue(value);
+    setInternalValue(value ?? "");
   }, [value]);
 
   let Component: any = Input;
@@ -24,23 +31,25 @@ function StringParam({
   }
 
   return (
-    <div className="space-y-1 p-1 w-full">
-      <Label htmlFor={id} className="text-xs flex">
-        {param.name}
-        {param.required && <p className="text-red-400 px-2">*</p>}
-      </Label>
+    <div className="flex w-full flex-col gap-1.5">
+      <ParamLabel param={param} htmlFor={id} />
       <Component
         id={id}
         disabled={disabled}
-        className="text-xs"
+        className={cn(
+          param.variant == "textarea"
+            ? cn(paramTextareaClass, "min-h-[64px]")
+            : paramFieldClass,
+          isMonoParam(param) && "font-mono text-[12px] md:text-[12px]"
+        )}
         value={internalValue}
-        placeholder="Enter value here"
+        placeholder={
+          disabled ? "Value comes from the connected node" : "Enter value here"
+        }
         onChange={(e: any) => setInternalValue(e.target.value)}
         onBlur={(e: any) => updateNodeParamValue(e.target.value)}
       />
-      {param.helperText && (
-        <p className="text-muted-foreground px-2">{param.helperText}</p>
-      )}
+      <ParamHelper text={param.helperText} />
     </div>
   );
 }

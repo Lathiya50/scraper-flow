@@ -4,8 +4,8 @@ import { CalculatorIcon } from "lucide-react";
 
 export const DataTransformTask = {
   type: TaskType.DATA_TRANSFORM,
-  label: "Data Transform",
-  icon: (props) => <CalculatorIcon className="stroke-cyan-400" {...props} />,
+  label: "Data transform",
+  icon: (props) => <CalculatorIcon {...props} />,
   isEntryPoint: false,
   credits: 2,
   inputs: [
@@ -20,16 +20,16 @@ export const DataTransformTask = {
       required: true,
       hideHandle: true,
       options: [
-        { value: "uppercase", label: "To Uppercase" },
-        { value: "lowercase", label: "To Lowercase" },
-        { value: "trim", label: "Trim Whitespace" },
-        { value: "replace", label: "Replace Text" },
-        { value: "extract_numbers", label: "Extract Numbers" },
-        { value: "extract_emails", label: "Extract Emails" },
+        { value: "uppercase", label: "To uppercase" },
+        { value: "lowercase", label: "To lowercase" },
+        { value: "trim", label: "Trim whitespace" },
+        { value: "replace", label: "Replace text" },
+        { value: "extract_numbers", label: "Extract numbers" },
+        { value: "extract_emails", label: "Extract emails" },
         { value: "extract_urls", label: "Extract URLs" },
         { value: "json_pretty", label: "Format JSON" },
-        { value: "base64_encode", label: "Base64 Encode" },
-        { value: "base64_decode", label: "Base64 Decode" },
+        { value: "base64_encode", label: "Base64 encode" },
+        { value: "base64_decode", label: "Base64 decode" },
       ],
     },
     {

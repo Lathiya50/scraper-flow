@@ -1,20 +1,18 @@
 import parser from "cron-parser";
 import cronstrue from "cronstrue";
 
-/**
- * Parses a workflow schedule expression and validates it
- * Supports both standard cron expressions and simplified time intervals
- *
- * @param scheduleExpression The schedule expression to parse
- * @returns An object with information about the parsed schedule
- */
-export function parseWorkflowSchedule(scheduleExpression: string): {
+/** Parses and validates a schedule: a standard cron expression or an interval like "5m". */
+export function parseWorkflowSchedule(
+  scheduleExpression: string,
+  // The previous scheduled run: intervals advance from it instead of from now,
+  // so a 5m schedule does not drift by up to one poll period every run
+  previousRunAt?: Date | null
+): {
   isValid: boolean;
   type: "cron" | "interval" | "invalid";
   readableDescription: string;
   nextRunDate: Date | null;
 } {
-  // Check if this is a time interval expression (e.g., "2m", "1h", "30s")
   const intervalMatch = scheduleExpression.match(/^(\d+)([smhd])$/);
   if (intervalMatch) {
     const [, valueStr, unit] = intervalMatch;
@@ -25,6 +23,15 @@ export function parseWorkflowSchedule(scheduleExpression: string): {
         isValid: false,
         type: "invalid",
         readableDescription: "Invalid interval value",
+        nextRunDate: null,
+      };
+    }
+    // The scheduler polls once a minute, so shorter intervals cannot be honored
+    if (unit === "s" && value < 60) {
+      return {
+        isValid: false,
+        type: "invalid",
+        readableDescription: "Interval must be at least 1 minute",
         nextRunDate: null,
       };
     }
@@ -45,17 +52,37 @@ export function parseWorkflowSchedule(scheduleExpression: string): {
         break;
     }
 
+    const nextRunDate = calculateNextRunForInterval(value, unit, previousRunAt);
+    if (isNaN(nextRunDate.getTime())) {
+      return {
+        isValid: false,
+        type: "invalid",
+        readableDescription: "Interval is too large",
+        nextRunDate: null,
+      };
+    }
+
     return {
       isValid: true,
       type: "interval",
       readableDescription: `Every ${value} ${unitLabel}`,
-      nextRunDate: calculateNextRunForInterval(value, unit),
+      nextRunDate,
     };
   }
-  // Try to parse as standard cron expression
+  // A 6-field expression has a seconds field ("*/10 * * * * *"); the
+  // scheduler polls once a minute, so only minute-level cron is supported
+  if (scheduleExpression.trim().split(/\s+/).length > 5) {
+    return {
+      isValid: false,
+      type: "invalid",
+      readableDescription:
+        "Cron expressions with a seconds field are not supported",
+      nextRunDate: null,
+    };
+  }
   try {
     const interval = parser.parseExpression(scheduleExpression, { utc: true });
-    const nextDate = interval.next().toDate(); // Get human-readable description from cronstrue
+    const nextDate = interval.next().toDate();
     const readableDescription = cronstrue.toString(scheduleExpression, {
       verbose: true,
     });
@@ -76,27 +103,35 @@ export function parseWorkflowSchedule(scheduleExpression: string): {
   }
 }
 
-/**
- * Calculates the next run date for an interval-based schedule
- */
-function calculateNextRunForInterval(value: number, unit: string): Date {
+function calculateNextRunForInterval(
+  value: number,
+  unit: string,
+  previousRunAt?: Date | null
+): Date {
   const now = new Date();
   let ms = 0;
 
   switch (unit) {
     case "s":
       ms = value * 1000;
-      break; // seconds
+      break;
     case "m":
       ms = value * 60 * 1000;
-      break; // minutes
+      break;
     case "h":
       ms = value * 60 * 60 * 1000;
-      break; // hours
+      break;
     case "d":
       ms = value * 24 * 60 * 60 * 1000;
-      break; // days
+      break;
   }
 
-  return new Date(now.getTime() + ms);
+  if (!previousRunAt) {
+    return new Date(now.getTime() + ms);
+  }
+  // First slot after now on the previous run's grid; missed slots are skipped,
+  // not run in a burst
+  const elapsed = now.getTime() - previousRunAt.getTime();
+  const periods = Math.max(Math.floor(elapsed / ms) + 1, 1);
+  return new Date(previousRunAt.getTime() + periods * ms);
 }

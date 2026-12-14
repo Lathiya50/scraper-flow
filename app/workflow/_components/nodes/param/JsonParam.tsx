@@ -1,10 +1,11 @@
 "use client";
 import React, { useEffect, useId, useState } from "react";
-import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import { ParamProps } from "@/types/appNode";
+import { ParamHelper, ParamLabel, paramTextareaClass } from "./ParamLabel";
 import { Textarea } from "@/components/ui/textarea";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle } from "lucide-react";
+import { toast } from "sonner";
 
 function JsonParam({
   param,
@@ -46,7 +47,14 @@ function JsonParam({
     const newValue = e.target.value;
     if (validateJson(newValue)) {
       updateNodeParamValue(newValue);
+      return;
     }
+    // Invalid JSON is never saved: put back the saved value so what is shown
+    // is what will be saved
+    const savedValue = value || "";
+    setInternalValue(savedValue);
+    validateJson(savedValue);
+    toast.error(`${param.name}: invalid JSON, change discarded`);
   };
 
   const formatJson = () => {
@@ -62,17 +70,14 @@ function JsonParam({
   };
 
   return (
-    <div className="space-y-1 p-1 w-full">
+    <div className="flex w-full flex-col gap-1.5">
       <div className="flex items-center justify-between">
-        <Label htmlFor={id} className="text-xs flex">
-          {param.name}
-          {param.required && <p className="text-red-400 px-2">*</p>}
-        </Label>
+        <ParamLabel param={param} htmlFor={id} />
         {internalValue && !jsonError && (
           <button
             type="button"
             onClick={formatJson}
-            className="text-xs text-blue-500 hover:text-blue-700"
+            className="rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             disabled={disabled}
           >
             Format
@@ -82,9 +87,11 @@ function JsonParam({
       <Textarea
         id={id}
         disabled={disabled}
-        className={`text-xs min-h-[120px] resize-vertical font-mono ${
-          jsonError ? "border-red-500" : ""
-        }`}
+        className={cn(
+          paramTextareaClass,
+          "min-h-[120px] resize-y font-mono text-[12px] md:text-[12px]",
+          jsonError && "border-destructive/70 bg-destructive/5"
+        )}
         value={internalValue}
         placeholder='{"key": "value"}'
         onChange={handleChange}
@@ -92,14 +99,12 @@ function JsonParam({
         rows={6}
       />
       {jsonError && (
-        <Alert variant="destructive" className="py-2">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription className="text-xs">{jsonError}</AlertDescription>
-        </Alert>
+        <p className="flex items-center gap-1.5 text-xs text-destructive">
+          <AlertCircle size={12} strokeWidth={1.5} />
+          {jsonError}
+        </p>
       )}
-      {param.helperText && (
-        <p className="text-xs text-muted-foreground">{param.helperText}</p>
-      )}
+      <ParamHelper text={param.helperText} />
     </div>
   );
 }

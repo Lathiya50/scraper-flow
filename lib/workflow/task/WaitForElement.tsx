@@ -4,8 +4,8 @@ import { EyeIcon } from "lucide-react";
 
 export const WaitForElementTask = {
   type: TaskType.WAIT_FOR_ELEMENT,
-  label: "Wait for Element",
-  icon: (props) => <EyeIcon className="stroke-amber-400" {...props} />,
+  label: "Wait for element",
+  icon: (props) => <EyeIcon {...props} />,
   isEntryPoint: false,
   credits: 1,
   inputs: [

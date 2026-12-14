@@ -2,6 +2,7 @@
 import React, { useEffect, useId, useState } from "react";
 import { Label } from "@/components/ui/label";
 import { ParamProps } from "@/types/appNode";
+import { ParamHelper, ParamLabel } from "./ParamLabel";
 import { Switch } from "@/components/ui/switch";
 
 function BooleanParam({
@@ -23,11 +24,8 @@ function BooleanParam({
   };
 
   return (
-    <div className="space-y-1 p-1 w-full">
-      <Label htmlFor={id} className="text-xs flex">
-        {param.name}
-        {param.required && <p className="text-red-400 px-2">*</p>}
-      </Label>
+    <div className="flex w-full flex-col gap-1.5">
+      <ParamLabel param={param} htmlFor={id} />
       <div className="flex items-center space-x-2">
         <Switch
           id={id}
@@ -35,13 +33,11 @@ function BooleanParam({
           onCheckedChange={handleChange}
           disabled={disabled}
         />
-        <Label htmlFor={id} className="text-xs text-muted-foreground">
+        <Label htmlFor={id} className="text-[13px] font-normal text-foreground">
           {internalValue ? "True" : "False"}
         </Label>
       </div>
-      {param.helperText && (
-        <p className="text-xs text-muted-foreground">{param.helperText}</p>
-      )}
+      <ParamHelper text={param.helperText} />
     </div>
   );
 }

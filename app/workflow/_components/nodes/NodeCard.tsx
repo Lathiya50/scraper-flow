@@ -1,23 +1,43 @@
 import useFlowValidation from "@/components/hooks/useFlowValidation";
+import {
+  LiveNodeStatus,
+  useLiveNodeStatus,
+} from "@/components/context/LiveExecutionContext";
+import { taskColor } from "@/lib/workflow/task/colors";
 import { cn } from "@/lib/utils";
+import { TaskType } from "@/types/TaskType";
 import { useReactFlow } from "@xyflow/react";
+import { CheckIcon, Loader2Icon, XIcon } from "lucide-react";
 import React from "react";
 
 interface Props {
   nodeId: string;
+  taskType: TaskType;
   isSelected: boolean;
   children: React.ReactNode;
 }
+
+const STATUS_LABEL: Record<LiveNodeStatus, string> = {
+  queued: "Queued",
+  running: "Running",
+  done: "Done",
+  failed: "Failed",
+};
+
 function NodeCard(props: Props) {
-  const { nodeId, children, isSelected } = props;
+  const { nodeId, children, isSelected, taskType } = props;
   const { getNode, setCenter } = useReactFlow();
   const { invalidInputs } = useFlowValidation();
+  // Subscribes to this node's entry only, so other steps changing status
+  // (or the run status itself) do not re-render this card
+  const status = useLiveNodeStatus(nodeId);
+  const color = taskColor(taskType).hex;
   const hasInvalidInputs = invalidInputs.some(
     (input) => input.nodeId === nodeId
   );
   return (
     <div
-      onDoubleClick={(e) => {
+      onDoubleClick={() => {
         const node = getNode(nodeId);
         if (!node) return;
         const { position, measured } = node;
@@ -31,13 +51,44 @@ function NodeCard(props: Props) {
           duration: 500,
         });
       }}
+      style={
+        status === "running"
+          ? { borderColor: color, boxShadow: `0 0 0 4px ${color}2e` }
+          : undefined
+      }
       className={cn(
-        "rounded-md cursor-pointer bg-background border-2 border-separate w-[420px] text-xs gap-1 flex flex-col",
-        isSelected && "border-primary",
-        hasInvalidInputs && "border-destructive border-2"
+        "relative flex w-[340px] cursor-pointer flex-col overflow-visible rounded-xl border bg-card text-xs text-card-foreground transition-[border-color,box-shadow,opacity] duration-200",
+        isSelected && "border-primary/60 ring-1 ring-primary",
+        hasInvalidInputs && "border-destructive/70 ring-1 ring-destructive/40",
+        status === "done" && "border-success/60",
+        status === "failed" && "border-destructive ring-1 ring-destructive/40",
+        status === "queued" && "opacity-70"
       )}
       id={nodeId}
     >
+      {status && (
+        <span
+          role="status"
+          className={cn(
+            "absolute -top-3 right-3 z-10 flex h-6 items-center gap-1 rounded-md border bg-card px-2 text-[11px] font-medium",
+            status === "queued" && "text-muted-foreground",
+            status === "done" && "border-success/40 text-success",
+            status === "failed" && "border-destructive/50 text-destructive"
+          )}
+          style={
+            status === "running"
+              ? { color, borderColor: `${color}66`, backgroundColor: "hsl(var(--card))" }
+              : undefined
+          }
+        >
+          {status === "running" && (
+            <Loader2Icon size={11} strokeWidth={2} className="animate-spin" />
+          )}
+          {status === "done" && <CheckIcon size={11} strokeWidth={2} />}
+          {status === "failed" && <XIcon size={11} strokeWidth={2} />}
+          {STATUS_LABEL[status]}
+        </span>
+      )}
       {children}
     </div>
   );

@@ -1,17 +1,10 @@
-"use server";
+import "server-only";
 
-// import prisma from "../prisma";
 import prisma from "@/lib/prisma";
 import { checkWorkflowCredits } from "./creditCheck";
 import { WorkflowExecutionStatus, WorkflowStatus } from "@/types/workflow";
 
-/**
- * Checks if a workflow with scheduled cron job is eligible to run
- * This function performs pre-flight checks before scheduling a workflow
- *
- * @param workflowId The ID of the workflow to check
- * @returns Object with eligibility status and details
- */
+/** Pre-flight checks before a scheduled (cron) workflow runs. */
 export async function checkWorkflowEligibility(workflowId: string): Promise<{
   eligible: boolean;
   status: string;
@@ -28,7 +21,6 @@ export async function checkWorkflowEligibility(workflowId: string): Promise<{
   };
 }> {
   try {
-    // Check if workflow exists and is published
     const workflow = await prisma.workflow.findUnique({
       where: { id: workflowId },
       select: {
@@ -52,7 +44,6 @@ export async function checkWorkflowEligibility(workflowId: string): Promise<{
       };
     }
 
-    // Check if workflow is published
     if (workflow.status !== WorkflowStatus.PUBLISHED) {
       return {
         eligible: false,
@@ -69,7 +60,6 @@ export async function checkWorkflowEligibility(workflowId: string): Promise<{
       };
     }
 
-    // Check if workflow has a cron schedule
     if (!workflow.cron) {
       return {
         eligible: false,
@@ -86,7 +76,6 @@ export async function checkWorkflowEligibility(workflowId: string): Promise<{
       };
     }
 
-    // Check credits
     const creditCheck = await checkWorkflowCredits(workflowId);
 
     if (!creditCheck.canExecute) {
@@ -107,7 +96,6 @@ export async function checkWorkflowEligibility(workflowId: string): Promise<{
       };
     }
 
-    // All checks passed
     return {
       eligible: true,
       status: "READY",

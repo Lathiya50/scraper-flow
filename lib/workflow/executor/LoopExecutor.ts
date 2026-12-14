@@ -14,7 +14,6 @@ export async function LoopExecutor(
     let parsedArray: any[];
 
     try {
-      // Try to parse as JSON array
       parsedArray = JSON.parse(arrayData);
 
       if (!Array.isArray(parsedArray)) {
@@ -22,13 +21,20 @@ export async function LoopExecutor(
         return false;
       }
     } catch (e) {
-      // If JSON parsing fails, try to split as string
       if (typeof arrayData === "string") {
         parsedArray = arrayData.split(",").map((item) => item.trim());
       } else {
         environment.log.error("Invalid array data format");
         return false;
       }
+    }
+
+    const maxIterations = Number(environment.getInput("Max iterations"));
+    if (maxIterations > 0 && parsedArray.length > maxIterations) {
+      environment.log.info(
+        `Limiting loop to ${maxIterations} of ${parsedArray.length} items`
+      );
+      parsedArray = parsedArray.slice(0, Math.floor(maxIterations));
     }
 
     environment.log.info(
@@ -44,7 +50,7 @@ export async function LoopExecutor(
         `Processing item ${i + 1}/${parsedArray.length}: ${JSON.stringify(
           currentItem
         )}`
-      ); // Set outputs for current iteration
+      );
       environment.setOutput(
         "Current item",
         typeof currentItem === "object"
@@ -57,7 +63,6 @@ export async function LoopExecutor(
         (i === parsedArray.length - 1).toString()
       );
 
-      // Store current item for downstream tasks
       results.push({
         item: currentItem,
         index: i,

@@ -5,7 +5,7 @@ import { Link2Icon, MousePointerClick } from "lucide-react";
 export const NavigateUrlTask = {
   type: TaskType.NAVIGATE_URL,
   label: "Navigate URL",
-  icon: (props) => <Link2Icon className="stroke-orange-400" {...props} />,
+  icon: (props) => <Link2Icon {...props} />,
   isEntryPoint: false,
   credits: 2,
   inputs: [

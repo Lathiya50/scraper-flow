@@ -5,7 +5,7 @@ import { RepeatIcon } from "lucide-react";
 export const LoopTask = {
   type: TaskType.LOOP,
   label: "Loop",
-  icon: (props) => <RepeatIcon className="stroke-yellow-400" {...props} />,
+  icon: (props) => <RepeatIcon {...props} />,
   isEntryPoint: false,
   credits: 2,
   inputs: [

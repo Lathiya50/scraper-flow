@@ -12,6 +12,14 @@ export async function GetCredentialsForUser() {
     where: {
       userId,
     },
+    // Never send the encrypted value to the client
+    select: {
+      id: true,
+      name: true,
+      type: true,
+      description: true,
+      createdAt: true,
+    },
     orderBy: {
       name: "asc",
     },

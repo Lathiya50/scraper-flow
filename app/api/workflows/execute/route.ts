@@ -8,7 +8,9 @@ import {
   WorkflowExecutionStatus,
 } from "@/types/workflow";
 import { timingSafeEqual } from "crypto";
-import { parseWorkflowSchedule } from "@/lib/cron/scheduleParser";
+
+// Awaits the whole workflow run; Vercel caps this per plan
+export const maxDuration = 300;
 
 function isValidSecret(secret: string): boolean {
   const API_SECRET = process.env.API_SECRET;
@@ -58,23 +60,10 @@ export async function GET(req: Request, res: Response) {
   }
 
   try {
-    // Determine if this is a cron-triggered execution
+    // This endpoint is only called by the cron route, which already advanced
+    // nextRunAt when it claimed the run: do not recompute or write it here
     const isCronTrigger = workflow.cron !== null;
-    let nextRun = null; // If it's a cron-triggered workflow, calculate the next execution time
-    if (isCronTrigger && workflow.cron) {
-      try {
-        const parsedSchedule = parseWorkflowSchedule(workflow.cron);
-        if (parsedSchedule.isValid && parsedSchedule.nextRunDate) {
-          nextRun = parsedSchedule.nextRunDate;
-        } else {
-          console.error("Invalid schedule format:", workflow.cron);
-        }
-      } catch (error) {
-        console.error("Error parsing schedule expression:", error);
-      }
-    }
 
-    // Create workflow execution record
     const execution = await prisma.workflowExecution.create({
       data: {
         workflowId,
@@ -100,7 +89,7 @@ export async function GET(req: Request, res: Response) {
         },
       },
     });
-    await ExecutionWorkflow(execution.id, nextRun || undefined);
+    await ExecutionWorkflow(execution.id);
     return new Response(null, { status: 200 });
   } catch (e) {
     console.error("Error executing workflow:", e);

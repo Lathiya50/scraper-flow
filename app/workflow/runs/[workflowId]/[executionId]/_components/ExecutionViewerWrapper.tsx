@@ -7,7 +7,8 @@ const ExecutionViewerWrapper = async ({
   executionId: string;
 }) => {
   const workflowExecution = await GetWorkflowExecutionWithPhases(executionId);
-  if (!workflowExecution) return <div>Not found</div>;
+  if (!workflowExecution)
+    return <p className="p-6 text-sm text-muted-foreground">Not found</p>;
   return <ExecutionViewer initialData={workflowExecution} />;
 };
 

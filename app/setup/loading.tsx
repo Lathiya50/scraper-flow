@@ -1,16 +1,19 @@
 import Logo from "@/components/Logo";
-import { Separator } from "@/components/ui/separator";
-import { Loader2Icon } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import React from "react";
 
+// /setup is reached straight from sign-up, so use the (auth) layout's
+// container and logo size: the logo stays in place between the two screens.
 function Loading() {
   return (
-    <div className="h-screen w-full flex flex-col items-center justify-center gap-4">
-      <Logo iconSize={50} fontSize="text-3xl" />
-      <Separator className="max-w-xs" />
-      <div className="flex items-center justify-center gap-2">
-        <Loader2Icon size={30} className="animate-spin stroke-primary" />
-        <p className="text-muted-foreground">Setting up your account</p>
+    <div
+      className="flex min-h-screen flex-col items-center justify-center gap-6 bg-background px-4 py-12"
+      aria-busy="true"
+    >
+      <Logo fontSize="text-lg" iconSize={18} />
+      <div className="flex flex-col items-center gap-3" role="status">
+        <p className="text-sm text-muted-foreground">Setting up your account</p>
+        <Skeleton className="h-1 w-40 rounded-full" />
       </div>
     </div>
   );

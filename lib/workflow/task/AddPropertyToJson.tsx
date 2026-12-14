@@ -4,8 +4,8 @@ import { DatabaseIcon, MousePointerClick } from "lucide-react";
 
 export const AddPropertyToJsonTask = {
   type: TaskType.ADD_PROPERTY_TO_JSON,
-  label: "Add Property To JSON",
-  icon: (props) => <DatabaseIcon className="stroke-orange-400" {...props} />,
+  label: "Add property to JSON",
+  icon: (props) => <DatabaseIcon {...props} />,
   isEntryPoint: false,
   credits: 1,
   inputs: [

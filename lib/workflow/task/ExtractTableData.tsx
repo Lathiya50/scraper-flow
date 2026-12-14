@@ -4,8 +4,8 @@ import { FileTextIcon } from "lucide-react";
 
 export const ExtractTableDataTask = {
   type: TaskType.EXTRACT_TABLE_DATA,
-  label: "Extract Table Data",
-  icon: (props) => <FileTextIcon className="stroke-green-400" {...props} />,
+  label: "Extract table data",
+  icon: (props) => <FileTextIcon {...props} />,
   isEntryPoint: false,
   credits: 3,
   inputs: [
@@ -27,8 +27,8 @@ export const ExtractTableDataTask = {
       required: true,
       hideHandle: true,
       options: [
-        { value: "json", label: "JSON Array" },
-        { value: "csv", label: "CSV Format" },
+        { value: "json", label: "JSON array" },
+        { value: "csv", label: "CSV format" },
       ],
     },
   ] as const,

@@ -7,10 +7,6 @@ import { Badge } from "@/components/ui/badge";
 import { CoinsIcon, AlertCircleIcon, CheckCircleIcon } from "lucide-react";
 import  TooltipWrapper  from "@/components/TooltipWrapper";
 
-/**
- * Component to display workflow eligibility status
- * This can be used in the workflow card or editor to show if a workflow will run when scheduled
- */
 export function WorkflowEligibilityStatus({
   workflowId,
   creditsCost,
@@ -33,7 +29,6 @@ export function WorkflowEligibilityStatus({
     }
   };
 
-  // If we haven't checked eligibility yet, show just a check button
   if (!eligibility) {
     return (
       <Button
@@ -42,12 +37,11 @@ export function WorkflowEligibilityStatus({
         onClick={checkEligibility}
         disabled={checking}
       >
-        {checking ? "Checking..." : "Check Run Eligibility"}
+        {checking ? "Checking..." : "Check run eligibility"}
       </Button>
     );
   }
 
-  // Show status based on eligibility
   return (
     <div className="flex items-center space-x-2">
       <TooltipWrapper
@@ -60,7 +54,7 @@ export function WorkflowEligibilityStatus({
         <Badge
           variant={eligibility.eligible ? "outline" : "destructive"}
           className={`space-x-2 ${
-            eligibility.eligible ? "text-green-600" : "text-destructive"
+            eligibility.eligible ? "text-success" : "text-destructive"
           }`}
         >
           {eligibility.eligible ? (

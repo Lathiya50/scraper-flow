@@ -7,27 +7,35 @@ import Topbar from "./topbar/Topbar";
 import TaskMenu from "./TaskMenu";
 import { FlowValidationContextProvider } from "@/components/context/FlowValidationContext";
 import { WorkflowStatus } from "@/types/workflow";
+import { LiveExecutionProvider } from "@/components/context/LiveExecutionContext";
+import { FlowReadOnlyProvider } from "@/components/context/FlowReadOnlyContext";
 
 interface Props {
   workflow: Workflow;
 }
 export default function Editor({ workflow }: Props) {
+  const isPublished = workflow.status === WorkflowStatus.PUBLISHED;
   return (
+    <FlowReadOnlyProvider value={isPublished}>
     <FlowValidationContextProvider>
+      <LiveExecutionProvider>
       <ReactFlowProvider>
-        <div className="flex flex-col h-full w-full overflow-auto">
+        <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
           <Topbar
-            title="Workflow editor"
-            subtitle={workflow.name}
+            title={workflow.name}
+            subtitle={isPublished ? "Published" : "Draft"}
             workflowId={workflow.id}
-            isPublished={workflow.status === WorkflowStatus.PUBLISHED}
+            isPublished={isPublished}
           />
-          <section className="flex h-full overflow-auto">
-            <TaskMenu />
-            <FlowEditor workflow={workflow} />
+          <section className="flex min-h-0 flex-1 overflow-hidden">
+            {/* Published workflows are read-only: nothing to drag in */}
+            {!isPublished && <TaskMenu />}
+            <FlowEditor workflow={workflow} isPublished={isPublished} />
           </section>
         </div>
       </ReactFlowProvider>
+      </LiveExecutionProvider>
     </FlowValidationContextProvider>
+    </FlowReadOnlyProvider>
   );
 }

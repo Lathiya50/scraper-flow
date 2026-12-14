@@ -16,23 +16,27 @@ import UserAvailableCreditsBadge from "./UserAvailableCreditsBadge";
 
 const routes = [
   {
-    href: "",
+    href: "home",
     label: "Home",
+    iconClassName: "text-blue-600 dark:text-blue-400",
     icon: HomeIcon,
   },
   {
     href: "workflows",
     label: "Workflows",
+    iconClassName: "text-purple-600 dark:text-purple-400",
     icon: Layers2Icon,
   },
   {
     href: "credentials",
     label: "Credentials",
+    iconClassName: "text-amber-600 dark:text-amber-400",
     icon: ShieldCheckIcon,
   },
   {
     href: "billing",
     label: "Billing",
+    iconClassName: "text-primary",
     icon: CoinsIcon,
   },
 ];
@@ -41,17 +45,20 @@ function DesktopSidebar() {
   const pathname = usePathname();
   const activeRoute =
     routes.find(
-      (route) => route.href.length > 0 && pathname.includes(route.href)
+      (route) =>
+        pathname === `/${route.href}` ||
+        pathname.startsWith(`/${route.href}/`)
     ) || routes[0];
   return (
-    <div className="hidden relative md:block min-w-[280px] max-w-[280px] h-screen overflow-hidden w-full bg-primary/5 dark:bg-secondary/30 dark:text-foreground text-muted-foreground border-r-2 border-separate">
-      <div className="flex items-center justify-center gap-2 border-b-[1px] border-separate p-4">
+    <aside className="hidden relative md:flex md:flex-col min-w-[240px] max-w-[240px] h-screen overflow-hidden w-full bg-sidebar border-r">
+      <div className="flex h-14 items-center px-4">
         <Logo />
       </div>
-      <div className="p-2">
+      <div className="px-3 pt-2">
         <UserAvailableCreditsBadge />
       </div>
-      <div className="flex flex-col gap-2 p-2">
+      <p className="px-6 pb-2 pt-6 text-xs text-muted-foreground">Workspace</p>
+      <nav className="flex flex-col gap-0.5 px-3">
         {routes.map((route) => (
           <Link
             key={route.href}
@@ -63,12 +70,16 @@ function DesktopSidebar() {
                   : "sidebarIcon",
             })}
           >
-            <route.icon size={20} />
+            <route.icon
+                    size={16}
+                    strokeWidth={1.5}
+                    className={route.iconClassName}
+                  />
             <span>{route.label}</span>
           </Link>
         ))}
-      </div>
-    </div>
+      </nav>
+    </aside>
   );
 }
 
@@ -77,21 +88,29 @@ export default DesktopSidebar;
 export function MobileSidebar() {
   const [open, setOpen] = React.useState(false);
   const pathname = usePathname();
+  // Close the sheet whenever the route changes (link click, back/forward)
+  const [lastPathname, setLastPathname] = React.useState(pathname);
+  if (pathname !== lastPathname) {
+    setLastPathname(pathname);
+    setOpen(false);
+  }
   const activeRoute =
     routes.find(
-      (route) => route.href.length > 0 && pathname.includes(route.href)
+      (route) =>
+        pathname === `/${route.href}` ||
+        pathname.startsWith(`/${route.href}/`)
     ) || routes[0];
   return (
-    <div className="block border-separate bg-background md:hidden">
-      <nav className="container flex items-center justify-between px-8">
+    <div className="block md:hidden">
+      <nav className="flex items-center pr-2">
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
-            <Button variant={"ghost"} size={"icon"}>
+            <Button variant={"ghost"} size={"icon"} aria-label="Open menu">
               <MenuIcon />
             </Button>
           </SheetTrigger>
           <SheetContent
-            className="w-[400px] sm:w-[540px] space-y-4"
+            className="w-[280px] space-y-4 bg-sidebar"
             side={"left"}
           >
             <Logo />
@@ -107,12 +126,16 @@ export function MobileSidebar() {
                         ? "sidebarActiveItem"
                         : "sidebarIcon",
                   })}
-                  onClick={() => setOpen((prev) => !prev)}
+                  onClick={() => setOpen(false)}
                 >
-                  <route.icon size={20} />
+                  <route.icon
+                    size={16}
+                    strokeWidth={1.5}
+                    className={route.iconClassName}
+                  />
                   <span>{route.label}</span>
                 </Link>
-              ))}{" "}
+              ))}
             </div>
           </SheetContent>
         </Sheet>

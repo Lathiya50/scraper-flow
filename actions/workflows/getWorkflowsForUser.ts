@@ -8,13 +8,17 @@ export async function GetWorkflowsForUser() {
   if (!userId) {
     throw new Error("Unauthorized");
   }
-  //   if (!userId) return redirectToSignIn()
   return prisma.workflow.findMany({
     where: {
       userId,
     },
     orderBy: {
       createdAt: "asc",
+    },
+    include: {
+      _count: {
+        select: { executionLogs: true },
+      },
     },
   });
 }

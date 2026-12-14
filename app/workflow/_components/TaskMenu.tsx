@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Accordion,
   AccordionContent,
@@ -10,52 +10,69 @@ import {
 import { TaskType } from "@/types/TaskType";
 import { TaskRegistry } from "@/lib/workflow/task/registry";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { CoinsIcon, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import TooltipWrapper from "@/components/TooltipWrapper";
+import { taskColor } from "@/lib/workflow/task/colors";
+import { cn } from "@/lib/utils";
+
+const sectionTriggerClass =
+  "rounded-md px-2 py-2 text-xs font-normal text-muted-foreground hover:text-foreground hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&>svg]:h-3.5 [&>svg]:w-3.5";
+const sectionContentClass = "flex flex-col gap-0.5 pb-2";
 
 function TaskMenu() {
   const [isCollapsed, setIsCollapsed] = useState(false);
+  // Sections start open; skip the accordion's open animation on the first
+  // paint so the list doesn't grow from zero height on load (layout shift).
+  // Toggling a section later still animates.
+  const [animateSections, setAnimateSections] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setAnimateSections(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   const toggleCollapse = () => {
     setIsCollapsed(!isCollapsed);
   };
   if (isCollapsed) {
     return (
-      <aside className="w-12 min-w-12 max-w-12 border-r-2 border-separate h-full flex flex-col items-center py-4">
-        <TooltipWrapper content="Expand Task Menu">
+      <aside className="flex h-full w-12 min-w-12 max-w-12 flex-col items-center border-r bg-sidebar py-3">
+        <TooltipWrapper content="Expand task menu" side="right">
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
             onClick={toggleCollapse}
-            className="h-10 w-10 bg-background border-2 border-border shadow-sm hover:bg-accent hover:border-accent-foreground transition-all duration-200 rounded-lg"
+            aria-label="Expand task menu"
+            className="h-8 w-8 text-muted-foreground"
           >
-            <ChevronRight size={18} className="text-foreground" />
+            <ChevronRight size={16} strokeWidth={1.5} />
           </Button>
         </TooltipWrapper>
       </aside>
     );
   }
   return (
-    <aside className="w-[340px] min-w-[340px] max-w-[340px] border-r-2 border-separate h-full p-2 px-4 overflow-auto relative">
-      {/* Collapse button */}
-      <div className="absolute top-3 right-3 z-20">
-        <TooltipWrapper content="Collapse Task Menu">
+    <aside className="flex h-full w-[272px] min-w-[272px] max-w-[272px] flex-col border-r bg-sidebar">
+      <div className="flex h-12 shrink-0 items-center justify-between pl-4 pr-2">
+        <p className="text-sm font-medium">Tasks</p>
+        <TooltipWrapper content="Collapse task menu" side="right">
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
             onClick={toggleCollapse}
-            className="h-10 w-10 bg-background border-2 border-border shadow-md hover:bg-accent hover:border-accent-foreground transition-all duration-200 rounded-lg backdrop-blur-sm"
+            aria-label="Collapse task menu"
+            className="h-8 w-8 text-muted-foreground"
           >
-            <ChevronLeft size={18} className="text-foreground" />
+            <ChevronLeft size={16} strokeWidth={1.5} />
           </Button>
         </TooltipWrapper>
       </div>
-      {/* Add padding to prevent content overlap with button */}
-      <div className="pt-10">
+      <div className="flex-1 overflow-auto px-2 pb-4">
         <Accordion
           type="multiple"
-          className="w-full"
+          className={cn(
+            "flex w-full flex-col gap-1",
+            !animateSections && "[&_[data-state=open]]:!animate-none"
+          )}
           defaultValue={[
             "extraction",
             "interactions",
@@ -66,72 +83,73 @@ function TaskMenu() {
             "communication",
           ]}
         >
-          <AccordionItem value="interactions">
-            <AccordionTrigger className="font-bold">
+          <AccordionItem className="border-none" value="interactions">
+            <AccordionTrigger className={sectionTriggerClass}>
               User interactions
             </AccordionTrigger>
-            <AccordionContent className="flex flex-col gap-1">
+            <AccordionContent className={sectionContentClass}>
               <TaskMenuBtn taskType={TaskType.NAVIGATE_URL} />
               <TaskMenuBtn taskType={TaskType.FILL_INPUT} />
               <TaskMenuBtn taskType={TaskType.CLICK_ELEMENT} />
               <TaskMenuBtn taskType={TaskType.SCROLL_TO_ELEMENT} />
             </AccordionContent>
-          </AccordionItem>{" "}
-          <AccordionItem value="extraction">
-            <AccordionTrigger className="font-bold">
+          </AccordionItem>
+          <AccordionItem className="border-none" value="extraction">
+            <AccordionTrigger className={sectionTriggerClass}>
               Data extraction
-            </AccordionTrigger>{" "}
-            <AccordionContent className="flex flex-col gap-1">
+            </AccordionTrigger>
+            <AccordionContent className={sectionContentClass}>
               <TaskMenuBtn taskType={TaskType.PAGE_TO_HTML} />
               <TaskMenuBtn taskType={TaskType.EXTRACT_TEXT_FROM_ELEMENT} />
               <TaskMenuBtn taskType={TaskType.EXTRACT_DATA_WITH_AI} />
               <TaskMenuBtn taskType={TaskType.EXTRACT_TABLE_DATA} />
               <TaskMenuBtn taskType={TaskType.TAKE_SCREENSHOT} />
             </AccordionContent>
-          </AccordionItem>{" "}
-          <AccordionItem value="storage">
-            <AccordionTrigger className="font-bold">
+          </AccordionItem>
+          <AccordionItem className="border-none" value="storage">
+            <AccordionTrigger className={sectionTriggerClass}>
               Data storage
             </AccordionTrigger>
-            <AccordionContent className="flex flex-col gap-1">
+            <AccordionContent className={sectionContentClass}>
               <TaskMenuBtn taskType={TaskType.READ_PROPERTY_FROM_JSON} />
               <TaskMenuBtn taskType={TaskType.ADD_PROPERTY_TO_JSON} />
               <TaskMenuBtn taskType={TaskType.DOWNLOAD_FILE} />
             </AccordionContent>
           </AccordionItem>
-          <AccordionItem value="timing">
-            <AccordionTrigger className="font-bold">
+          <AccordionItem className="border-none" value="timing">
+            <AccordionTrigger className={sectionTriggerClass}>
               Timing controls
             </AccordionTrigger>
-            <AccordionContent className="flex flex-col gap-1">
+            <AccordionContent className={sectionContentClass}>
               <TaskMenuBtn taskType={TaskType.WAIT_FOR_ELEMENT} />
               <TaskMenuBtn taskType={TaskType.WAIT_DELAY} />
             </AccordionContent>
           </AccordionItem>
-          <AccordionItem value="results">
-            <AccordionTrigger className="font-bold">
+          <AccordionItem className="border-none" value="results">
+            <AccordionTrigger className={sectionTriggerClass}>
               Result delivery
             </AccordionTrigger>
-            <AccordionContent className="flex flex-col gap-1">
+            <AccordionContent className={sectionContentClass}>
               <TaskMenuBtn taskType={TaskType.DELIVER_VIA_WEBHOOK} />
             </AccordionContent>
           </AccordionItem>
-          <AccordionItem value="advanced">
-            <AccordionTrigger className="font-bold">
+          <AccordionItem className="border-none" value="advanced">
+            <AccordionTrigger className={sectionTriggerClass}>
               Advanced operations
             </AccordionTrigger>
-            <AccordionContent className="flex flex-col gap-1">
+            <AccordionContent className={sectionContentClass}>
               <TaskMenuBtn taskType={TaskType.CONDITIONAL_LOGIC} />
               <TaskMenuBtn taskType={TaskType.DATA_TRANSFORM} />
-              <TaskMenuBtn taskType={TaskType.LOOP} />
+              {/* Loop is hidden: it doesn't actually repeat later steps. The
+                  task and executor stay so existing workflows still run. */}
               <TaskMenuBtn taskType={TaskType.FILTER_DATA} />
             </AccordionContent>
           </AccordionItem>
-          <AccordionItem value="communication">
-            <AccordionTrigger className="font-bold">
+          <AccordionItem className="border-none" value="communication">
+            <AccordionTrigger className={sectionTriggerClass}>
               Communication
-            </AccordionTrigger>{" "}
-            <AccordionContent className="flex flex-col gap-1">
+            </AccordionTrigger>
+            <AccordionContent className={sectionContentClass}>
               <TaskMenuBtn taskType={TaskType.SEND_EMAIL} />
             </AccordionContent>
           </AccordionItem>
@@ -151,22 +169,26 @@ function TaskMenuBtn({ taskType }: { taskType: TaskType }) {
   };
 
   return (
-    <Button
+    <button
+      type="button"
       draggable
       onDragStart={(event) => {
         onDragStart(event, taskType);
       }}
-      variant={"secondary"}
-      className="flex justify-between items-center gap-2 border w-full"
+      className="flex h-9 w-full cursor-grab items-center gap-2 rounded-lg px-2 text-left text-[13px] text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
     >
-      <div className="flex gap-2">
-        <task.icon size={20} />
-        {task.label}
-      </div>
-      <Badge className="flex items-center gap-2" variant="outline">
-        <CoinsIcon size={16} />
-        {task.credits}
-      </Badge>
-    </Button>
+      <task.icon
+        size={16}
+        strokeWidth={1.5}
+        className={cn("shrink-0", taskColor(taskType).text)}
+      />
+      <span className="flex-1 truncate">{task.label}</span>
+      <span
+        className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground"
+        aria-label={`${task.credits} credits`}
+      >
+        {task.credits} cr
+      </span>
+    </button>
   );
 }

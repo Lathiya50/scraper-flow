@@ -26,17 +26,17 @@ function SaveBtn({ workflowId }: { workflowId: string }) {
     <Button
       disabled={saveMutation.isPending}
       variant={"outline"}
-      className="flex items-center gap-2"
+      size={"sm"}
       onClick={() => {
         const workflowDefinition = JSON.stringify(toObject());
-        toast.loading("Saving workflow...", { id: "save-workflow" });
+        toast.loading("Saving workflow…", { id: "save-workflow" });
         saveMutation.mutate({
           id: workflowId,
           definition: workflowDefinition,
         });
       }}
     >
-      <CheckIcon size={16} className="stroke-green-400" />
+      <CheckIcon size={14} strokeWidth={1.5} />
       Save
     </Button>
   );

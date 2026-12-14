@@ -4,8 +4,8 @@ import { DownloadIcon } from "lucide-react";
 
 export const DownloadFileTask = {
   type: TaskType.DOWNLOAD_FILE,
-  label: "Download File",
-  icon: (props) => <DownloadIcon className="stroke-indigo-400" {...props} />,
+  label: "Download file",
+  icon: (props) => <DownloadIcon {...props} />,
   isEntryPoint: false,
   credits: 4,
   inputs: [
@@ -27,7 +27,7 @@ export const DownloadFileTask = {
       hideHandle: true,
       options: [
         { value: "direct", label: "Direct URL" },
-        { value: "selector", label: "Link Selector" },
+        { value: "selector", label: "Link selector" },
       ],
     },
     {

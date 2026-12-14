@@ -17,18 +17,21 @@ export async function UpdateWorkflowCron({
     throw new Error("User not found");
   }
 
-  // Parse and validate the schedule expression
   const parsedSchedule = parseWorkflowSchedule(cron);
 
   if (!parsedSchedule.isValid || !parsedSchedule.nextRunDate) {
+    // Specific reasons (e.g. sub-minute interval such as "30s", which older
+    // versions accepted) are shown as is; otherwise explain the formats
+    const reason = parsedSchedule.readableDescription;
     throw new Error(
-      "Invalid schedule format. Use either a valid cron expression (e.g. '*/5 * * * *') " +
-        "or a simple interval (e.g. '5m', '1h', '1d')"
+      reason && reason !== "Invalid schedule expression"
+        ? `${reason}. Use a cron expression (e.g. '*/5 * * * *') or an interval of at least 1 minute (e.g. '5m', '1h', '1d')`
+        : "Invalid schedule format. Use either a valid cron expression (e.g. '*/5 * * * *') " +
+            "or a simple interval (e.g. '5m', '1h', '1d')"
     );
   }
 
   try {
-    // Update the workflow with the new schedule
     await prisma.workflow.update({
       where: {
         id,

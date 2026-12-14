@@ -12,12 +12,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { DatesToDurationString } from "@/lib/helper/dates";
-import { Badge } from "@/components/ui/badge";
 import ExecutionStatusIndicator from "./ExecutionStatusIndicator";
 import { WorkflowExecutionStatus } from "@/types/workflow";
-import { CoinsIcon } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import RelativeTime from "./RelativeTime";
 
 type InitialDataType = Awaited<ReturnType<typeof GetWorkflowExecutions>>;
 export default function ExecutionasTable({
@@ -36,77 +35,76 @@ export default function ExecutionasTable({
   });
 
   return (
-    <div className="border rounded-lg shadow-md overflow-auto">
+    <div className="overflow-hidden rounded-xl border bg-card">
       <Table className="h-full">
-        <TableHeader className="bg-muted">
-          <TableRow>
-            <TableHead>Id</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Consumed</TableHead>
-            <TableHead className="text-right text-xs text-muted-foreground">
-              Started at (desc)
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="h-10 text-xs font-normal">Run</TableHead>
+            <TableHead className="h-10 text-xs font-normal">Status</TableHead>
+            <TableHead className="h-10 text-right text-xs font-normal">
+              Credits
+            </TableHead>
+            <TableHead className="h-10 text-right text-xs font-normal">
+              Started
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody className="gap-2 h-full overflow-auto">
+        <TableBody className="h-full overflow-auto">
           {query.data.map((execution) => {
             const duration = DatesToDurationString(
               execution.completedAt,
               execution.startedAt
             );
-            const formattedStartedAt =
-              execution.startedAt &&
-              formatDistanceToNow(execution.startedAt, {
-                addSuffix: true,
-              });
 
+            const runHref = `/workflow/runs/${workflowId}/${execution.id}`;
             return (
               <TableRow
                 key={execution.id}
-                className="cursor-pointer"
+                className="cursor-pointer hover:bg-accent/60"
+                // Mouse convenience; the run id link is the keyboard path
                 onClick={() => {
-                  router.push(`/workflow/runs/${workflowId}/${execution.id}`);
+                  router.push(runHref);
                 }}
               >
-                <TableCell>
-                  <div className="flex flex-col">
-                    <span className="font-semibold">{execution.id}</span>
-                    <div className="text-muted-foreground text-xs">
-                      <span>Triggered via</span>
-                      <Badge variant={"outline"}>{execution.trigger}</Badge>
-                    </div>
+                <TableCell className="py-3">
+                  <div className="flex flex-col gap-0.5">
+                    <Link
+                      href={runHref}
+                      // The link navigates by itself; don't also run the row's
+                      // click (or hijack a cmd/ctrl-click into a new tab)
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-fit rounded-sm font-mono text-[13px] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {execution.id}
+                    </Link>
+                    <span className="text-xs text-muted-foreground">
+                      Triggered{" "}
+                      <span className="lowercase">{execution.trigger}</span>
+                    </span>
                   </div>
                 </TableCell>
-                <TableCell>
-                  <div className="flex flex-col">
-                    <div className="flex gap-2 items-center">
+                <TableCell className="py-3">
+                  <div className="flex flex-col gap-0.5">
+                    <div className="flex items-center gap-2 text-[13px]">
                       <ExecutionStatusIndicator
                         status={execution.status as WorkflowExecutionStatus}
                       />
-                      <span className="font-semibold capitalize">
-                        {execution.status}
+                      <span className="capitalize">
+                        {execution.status.toLowerCase()}
                       </span>
                     </div>
-                    <div className="text-muted-foreground text-xs mx-5">
-                      {duration}
-                    </div>
+                    <span className="pl-3.5 font-mono text-xs tabular-nums text-muted-foreground">
+                      {duration || "-"}
+                    </span>
                   </div>
                 </TableCell>
-                <TableCell>
-                  <div className="flex flex-col">
-                    <div className="flex gap-2 items-center">
-                      <CoinsIcon size={16} className="text-primary" />
-                      <span className="font-semibold capitalize">
-                        {execution.creditsConsumed}
-                      </span>
-                    </div>
-                    <div className="text-muted-foreground text-xs mx-5">
-                      Credits
-                    </div>
-                  </div>
+                <TableCell className="py-3 text-right font-mono text-[13px] tabular-nums">
+                  {execution.creditsConsumed}
                 </TableCell>
-                <TableCell className="text-right text-muted-foreground">
-                  {formattedStartedAt}
+                <TableCell className="py-3 text-right text-[13px] text-muted-foreground">
+                  {execution.startedAt && (
+                    <RelativeTime date={execution.startedAt} />
+                  )}
                 </TableCell>
               </TableRow>
             );

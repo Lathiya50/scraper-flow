@@ -13,6 +13,9 @@ export type Environment = {
       outputs: Record<string, any>;
     }
   >;
+  // Set by a task (e.g. a conditional) to end the run successfully once the
+  // current phase finishes; later phases are not run or charged
+  stopRequested?: boolean;
 };
 
 export type ExecutionEnvironment<T extends WorkflowTask> = {
@@ -25,4 +28,6 @@ export type ExecutionEnvironment<T extends WorkflowTask> = {
   getPage(): Page | PageCore | undefined;
   setPage(page: Page | PageCore): void;
   log: LogCollector;
+  // End the run after this phase as COMPLETED; later phases are skipped
+  stopRun(): void;
 };

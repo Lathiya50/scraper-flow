@@ -1,37 +1,16 @@
-import prisma from "@/lib/prisma";
+import { ensureUserBalance } from "@/lib/billing/userBalance";
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 
+// Called by app/setup/page.tsx, where Clerk sends users right after sign-up
+// (signUpForceRedirectUrl on ClerkProvider in components/providers/ClerkShell.tsx).
 export async function SetupUser() {
   const { userId } = await auth();
   if (!userId) {
-    throw new Error("User not found");
+    redirect("/sign-in");
   }
-  // const balance = await prisma.userBalance.findUnique({
-  //   where: {
-  //     userId,
-  //   },
-  // });
-  // if (!balance) {
-  //   await prisma.userBalance.create({
-  //     data: {
-  //       userId,
-  //       credits: 100,
-  //     },
-  //   });
-  // }
 
-  // Use upsert instead of separate find and create
-  await prisma.userBalance.upsert({
-    where: {
-      userId,
-    },
-    create: {
-      userId,
-      credits: 100,
-    },
-    update: {}, // If record exists, don't update anything
-  });
+  await ensureUserBalance(userId);
 
-  redirect("/");
+  redirect("/home");
 }

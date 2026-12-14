@@ -25,7 +25,7 @@ export const GetWorkflowExecutionsStats = async (period: Period) => {
       userId,
       startedAt: {
         gte: dateRange.startDate,
-        lt: dateRange.endDate,
+        lte: dateRange.endDate,
       },
     },
   });

@@ -4,8 +4,8 @@ import { BrainIcon, MousePointerClick } from "lucide-react";
 
 export const ExtractDataWithAITask = {
   type: TaskType.EXTRACT_DATA_WITH_AI,
-  label: "Extract Data With AI",
-  icon: (props) => <BrainIcon className="stroke-rose-400" {...props} />,
+  label: "Extract data with AI",
+  icon: (props) => <BrainIcon {...props} />,
   isEntryPoint: false,
   credits: 4,
   inputs: [

@@ -1,8 +1,9 @@
 "use client";
 import React, { useEffect, useId, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import { ParamProps } from "@/types/appNode";
+import { ParamHelper, ParamLabel, paramFieldClass } from "./ParamLabel";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
@@ -22,32 +23,32 @@ export default function SelectParam({
   param,
   value,
   updateNodeParamValue,
+  disabled,
 }: ParamProps) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1 w-full">
-      <Label htmlFor={id} className="text-xs flex">
-        {param.name}
-        {param.required && <p className="text-red-400 px-2">*</p>}
-      </Label>
+    <div className="flex w-full flex-col gap-1.5">
+      <ParamLabel param={param} htmlFor={id} />
       <Select
         defaultValue={value}
         onValueChange={(value) => updateNodeParamValue(value)}
+        disabled={disabled}
       >
-        <SelectTrigger className="w-full">
+        <SelectTrigger id={id} className={cn(paramFieldClass, "w-full")}>
           <SelectValue placeholder="Select an option" />
-          <SelectContent>
-            <SelectGroup>
-              <SelectLabel>Options</SelectLabel>
-              {param?.options?.map((option: OptionType) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
         </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            <SelectLabel>Options</SelectLabel>
+            {param?.options?.map((option: OptionType) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
       </Select>
+      <ParamHelper text={param.helperText} />
     </div>
   );
 }

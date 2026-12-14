@@ -9,7 +9,11 @@ export function DatesToDurationString(
   const timeElapsed = end.getTime() - start.getTime();
   if (timeElapsed < 1000) return `${timeElapsed}ms`;
   const duration = intervalToDuration({ start: 0, end: timeElapsed });
-  return `${duration?.minutes || 0}m ${duration?.seconds || 0}s`;
+  // Runs longer than an hour would otherwise show only the leftover minutes
+  const hours = (duration?.days || 0) * 24 + (duration?.hours || 0);
+  return `${hours ? `${hours}h ` : ""}${duration?.minutes || 0}m ${
+    duration?.seconds || 0
+  }s`;
 }
 
 export function PeriodToDateRange(period: Period) {

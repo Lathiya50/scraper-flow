@@ -60,17 +60,13 @@ export function FlowToExecutionPlan(
     };
     for (const currentNode of nodes) {
       if (planned.has(currentNode.id)) {
-        // If the node is already planned then continue
         continue;
       }
       const invalidInputs = getInvalidInputs(currentNode, edges, planned);
       if (invalidInputs.length > 0) {
         const incomers = getIncomers(currentNode, nodes, edges);
         if (incomers.every((incomer: any) => planned.has(incomer.id))) {
-          // If all incoming incomers/ edges are planned and there are still invalid inputs
-          // this means that this particular node has an invalid input
-          // which means that the workflow is invalid
-
+          // All incomers are planned but inputs are still invalid: the workflow is invalid
           console.error(
             "Invalid inputs found for node",
             currentNode.id,
@@ -81,7 +77,6 @@ export function FlowToExecutionPlan(
             inputs: invalidInputs,
           });
         } else {
-          //let's skip this node for now
           continue;
         }
       }
@@ -92,6 +87,17 @@ export function FlowToExecutionPlan(
       planned.add(node.id);
     }
     executionPlan.push(nextPhase);
+  }
+  // Nodes that could never be scheduled (e.g. connected in a cycle) would
+  // otherwise be dropped from the run without any error
+  for (const node of nodes) {
+    if (planned.has(node.id)) continue;
+    if (inputWithErrors.some((item) => item.nodeId === node.id)) continue;
+    const invalidInputs = getInvalidInputs(node, edges, planned);
+    inputWithErrors.push({
+      nodeId: node.id,
+      inputs: invalidInputs,
+    });
   }
   if (inputWithErrors.length > 0) {
     return {
@@ -112,10 +118,8 @@ function getInvalidInputs(node: AppNode, edges: Edge[], planned: Set<string>) {
     const inputValue = node.data.inputs[input.name];
     const inputValueProvided = inputValue?.length > 0;
     if (inputValueProvided) {
-      // If the input value is provided then it is valid
       continue;
     }
-    // If the input value is not provided then we need to check if it is connected
     const incommingEdge = edges.filter((edge) => edge.target === node.id);
     const inputLinkedToOutput = incommingEdge.find(
       (edge) => edge.targetHandle === input.name
@@ -126,16 +130,12 @@ function getInvalidInputs(node: AppNode, edges: Edge[], planned: Set<string>) {
       planned.has(inputLinkedToOutput.source);
 
     if (requiredInputProvidedByVisitedOutput) {
-      // If the required input is provided by a visited output then it is valid
       continue;
     } else if (!input.required) {
-      // If the input is not required then it is valid
       if (!inputLinkedToOutput) {
-        // If the input is not required and not connected then it is valid
         continue;
       }
       if (inputLinkedToOutput && planned.has(inputLinkedToOutput.source)) {
-        // If the input is not required and connected then it is valid
         continue;
       }
     }

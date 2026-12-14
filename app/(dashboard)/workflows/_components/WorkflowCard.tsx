@@ -1,122 +1,176 @@
 "use client";
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { WorkflowExecutionStatus, WorkflowStatus } from "@/types/workflow";
 import { Workflow } from "@prisma/client";
-import {
-  ChevronRightIcon,
-  ClockIcon,
-  CoinsIcon,
-  CornerDownRightIcon,
-  FileTextIcon,
-  MoreHorizontalIcon,
-  MoveRightIcon,
-  PlayIcon,
-  ShuffleIcon,
-  TrashIcon,
-} from "lucide-react";
+import { MoreHorizontalIcon, PencilIcon, TrashIcon } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import TooltipWrapper from "@/components/TooltipWrapper";
 import DeleteWorkflowDialog from "./DeleteWorkflowDialog";
 import RunBtn from "./RunBtn";
 import SchedulerDialog from "./SchedulerDialog";
-import { Badge } from "@/components/ui/badge";
-import ExecutionStatusIndicator, {
-  ExecutionStatusLabel,
-} from "@/app/workflow/runs/[workflowId]/_components/ExecutionStatusIndicator";
 import { format, formatDistanceToNow } from "date-fns";
+import { parseWorkflowSchedule } from "@/lib/cron/scheduleParser";
 import { formatInTimeZone } from "date-fns-tz";
 import DuplicateCreateWorkflowDialog from "./DuplicateCreateWorkflowDialog";
+import { TaskRegistry } from "@/lib/workflow/task/registry";
+import { taskColor } from "@/lib/workflow/task/colors";
+import { TaskType } from "@/types/TaskType";
+import { workflowRowGrid } from "./workflowRowGrid";
+
+export type WorkflowWithRunCount = Workflow & {
+  _count: { executionLogs: number };
+};
 
 interface WorkflowCardProps {
-  workflow: Workflow;
+  workflow: WorkflowWithRunCount;
 }
 
-const statusColors = {
-  [WorkflowStatus.DRAFT]: "bg-yellow-400 text-yellow-600",
-  [WorkflowStatus.PUBLISHED]: "bg-primary",
-};
 function WorkflowCard(props: WorkflowCardProps) {
   const { workflow } = props;
   const isDraft = workflow.status === WorkflowStatus.DRAFT;
   return (
-    <Card className="border border-separate shadow-sm rounded-lg overflow-hidden hover:shadow-md dark:shadow-primary/30 group/card">
-      <CardContent className="p-4 flex items-center justify-between h-[100px]">
-        <div className="flex items-center justify-end space-x-3">
-          <div
-            className={cn(
-              "size-10 rounded-full flex items-center justify-center",
-              statusColors[workflow.status as WorkflowStatus]
-            )}
-          >
-            {isDraft ? (
-              <FileTextIcon className="size-5" />
-            ) : (
-              <PlayIcon className="size-5 text-white" />
-            )}
+    <div
+      className={cn(
+        "group/card flex flex-col gap-3 px-5 py-4 transition-colors duration-150 ease-out hover:bg-accent/40",
+        workflowRowGrid
+      )}
+    >
+      <div className="flex min-w-0 items-start gap-3">
+        <TaskIcons definition={workflow.definition} />
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="flex min-w-0 items-center gap-1">
+            <Link
+              href={`/workflow/editor/${workflow.id}`}
+              className="truncate rounded-sm text-sm font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {workflow.name}
+            </Link>
+            <DuplicateCreateWorkflowDialog workflowId={workflow.id} />
           </div>
-          <div className="flex flex-col gap-1">
-            <h3 className="text-base font-bold text-muted-foreground flex items-center">
-              <TooltipWrapper content={workflow.description}>
-                <Link
-                  href={`/workflow/editor/${workflow.id}`}
-                  className="flex items-center hover:underline"
-                >
-                  {workflow.name}
-                </Link>
-              </TooltipWrapper>
-              {isDraft && (
-                <span className="ml-2 px-2 py-0.5 text-xs font-medium bg-yellow-100 text-yellow-800 rounded-full">
-                  Draft
-                </span>
-              )}
-              <DuplicateCreateWorkflowDialog workflowId={workflow.id} />
-            </h3>
-            <ScheduleSection
-              isDraft={isDraft}
-              creditsCost={workflow.creditsCost}
-              workflowId={workflow.id}
-              cron={workflow.cron}
-            />
-          </div>
+          {workflow.description && (
+            <p className="line-clamp-2 text-[13px] leading-5 text-muted-foreground">
+              {workflow.description}
+            </p>
+          )}
+          <StatusLabel isDraft={isDraft} />
         </div>
-        <div className="flex items-center space-x-2">
-          {!isDraft && <RunBtn workflowId={workflow.id} />}
-          <Link
-            href={`/workflow/editor/${workflow.id}`}
-            className={cn(
-              buttonVariants({
-                variant: "outline",
-                size: "sm",
-              }),
-              "flex items-center gap-2"
-            )}
-          >
-            <ShuffleIcon size={16} />
-            Edit
-          </Link>
-          <WorkflowActions
-            workflowName={workflow.name}
-            workflowId={workflow.id}
-          />
-        </div>
-      </CardContent>
+      </div>
+
+      <ScheduleSection
+        isDraft={isDraft}
+        creditsCost={workflow.creditsCost}
+        workflowId={workflow.id}
+        cron={workflow.cron}
+      />
+
+      <RunCount count={workflow._count?.executionLogs ?? 0} />
+
       <LastRunDetails workflow={workflow} />
-    </Card>
+
+      <div className="flex items-center gap-2 lg:justify-end">
+        {!isDraft && <RunBtn workflowId={workflow.id} />}
+        <Link
+          href={`/workflow/editor/${workflow.id}`}
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+        >
+          <PencilIcon strokeWidth={1.5} className="text-muted-foreground" />
+          Edit
+        </Link>
+        <WorkflowActions
+          workflowName={workflow.name}
+          workflowId={workflow.id}
+        />
+      </div>
+    </div>
   );
 }
 
 export default WorkflowCard;
+
+const MAX_TASK_ICONS = 3;
+
+function getTaskTypes(definition: string | null | undefined): TaskType[] {
+  if (!definition) return [];
+  try {
+    const parsed = JSON.parse(definition);
+    const nodes: unknown[] = Array.isArray(parsed?.nodes) ? parsed.nodes : [];
+    const types: TaskType[] = [];
+    for (const node of nodes) {
+      const type = (node as { data?: { type?: unknown } })?.data?.type;
+      if (
+        typeof type === "string" &&
+        type in TaskRegistry &&
+        !types.includes(type as TaskType)
+      ) {
+        types.push(type as TaskType);
+      }
+    }
+    return types;
+  } catch {
+    return [];
+  }
+}
+
+function TaskIcons({ definition }: { definition: string }) {
+  const types = useMemo(() => getTaskTypes(definition), [definition]);
+  // Fixed width so every workflow name starts on the same line
+  if (types.length === 0) return <div className="w-[92px] shrink-0" />;
+  const shown = types.slice(0, MAX_TASK_ICONS);
+  const extra = types.length - shown.length;
+  return (
+    <div className="flex w-[92px] shrink-0 items-center">
+      {shown.map((type, i) => {
+        const task = TaskRegistry[type];
+        const Icon = task.icon;
+        return (
+          <TooltipWrapper key={type} content={task.label}>
+            <span
+              className={cn(
+                "flex size-6 items-center justify-center rounded-md border bg-card",
+                i > 0 && "-ml-1"
+              )}
+            >
+              <Icon
+                aria-hidden
+                size={14}
+                strokeWidth={1.5}
+                className={taskColor(type).text}
+              />
+            </span>
+          </TooltipWrapper>
+        );
+      })}
+      {extra > 0 && (
+        <span className="ml-1.5 font-mono text-xs tabular-nums text-muted-foreground">
+          +{extra}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function StatusLabel({ isDraft }: { isDraft: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+      <span
+        aria-hidden
+        className={cn(
+          "size-1.5 rounded-full",
+          isDraft ? "bg-muted-foreground/50" : "bg-primary"
+        )}
+      />
+      {isDraft ? "Draft" : "Published"}
+    </span>
+  );
+}
 
 function WorkflowActions({
   workflowName,
@@ -134,29 +188,28 @@ function WorkflowActions({
         workflowName={workflowName}
         workflowId={workflowId}
       />
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant={"outline"} size="sm">
-            <TooltipWrapper content="More actions">
-              <div className="flex items-center justify-center w-full h-full">
-                <MoreHorizontalIcon size={18} />
-              </div>
-            </TooltipWrapper>
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="text-destructive flex items-center gap-2"
-              onSelect={() => setShowDeleteDialog((prev) => !prev)}
+      <DropdownMenu modal={false}>
+        <TooltipWrapper content="More actions">
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant={"ghost"}
+              size="icon"
+              className="h-8 w-8 text-muted-foreground"
+              aria-label="More actions"
             >
-              <TrashIcon size={16} />
-              Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenuTrigger>
+              <MoreHorizontalIcon strokeWidth={1.5} />
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipWrapper>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            className="flex items-center gap-2 text-destructive focus:text-destructive"
+            onSelect={() => setShowDeleteDialog(true)}
+          >
+            <TrashIcon size={16} strokeWidth={1.5} />
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
       </DropdownMenu>
     </>
   );
@@ -173,74 +226,155 @@ function ScheduleSection({
   workflowId: string;
   cron: string | null;
 }) {
-  if (isDraft) return null;
+  const readable = useMemo(() => readableSchedule(cron), [cron]);
+  if (isDraft) {
+    return (
+      <TooltipWrapper content="Publish the workflow to schedule it">
+        <p className="hidden w-fit text-[13px] text-muted-foreground lg:block">
+          Draft, publish to schedule
+        </p>
+      </TooltipWrapper>
+    );
+  }
   return (
-    <div className="flex items-center gap-2">
-      <CornerDownRightIcon className="h-4 w-4 text-muted-foreground" />
+    <div className="flex min-w-0 flex-col items-start gap-0.5">
       <SchedulerDialog
         workflowId={workflowId}
         cron={cron}
         key={`${cron}-${workflowId}`}
       />
-      <MoveRightIcon className="h-4 w-4 text-muted-foreground" />
       <TooltipWrapper content="Credit consumption for full run">
-        <div className="flex items-center gap-3">
-          <Badge
-            variant={"outline"}
-            className="space-x-2 text-muted-foreground rounded-sm"
-          >
-            <CoinsIcon className="h-4 w-4" />
-            <span className="text-sm">{creditsCost}</span>
-          </Badge>
-        </div>
+        <span className="text-xs text-muted-foreground">
+          {readable && <>{readable} · </>}
+          <span className="font-mono tabular-nums">
+            {creditsCost.toLocaleString("en-US")}
+          </span>{" "}
+          {creditsCost === 1 ? "credit" : "credits"} a run
+        </span>
       </TooltipWrapper>
     </div>
   );
 }
 
-function LastRunDetails({ workflow }: { workflow: Workflow }) {
-  const isDraft = workflow.status === WorkflowStatus.DRAFT;
+const runDotColors: Record<WorkflowExecutionStatus, string> = {
+  [WorkflowExecutionStatus.PENDING]: "bg-muted-foreground/50",
+  [WorkflowExecutionStatus.RUNNING]: "bg-primary animate-pulse",
+  [WorkflowExecutionStatus.COMPLETED]: "bg-success",
+  [WorkflowExecutionStatus.FAILED]: "bg-destructive",
+};
 
-  if (isDraft) return null;
+function formatRunStatus(status: string | null) {
+  if (!status) return "";
+  return status.charAt(0) + status.slice(1).toLowerCase();
+}
+
+function formatRunCount(count: number) {
+  return `${count.toLocaleString("en-US")} ${count === 1 ? "run" : "runs"}`;
+}
+
+function RunCount({ count }: { count: number }) {
+  return (
+    <>
+      {/* Stacked layout (below lg): compact label, hidden when never run */}
+      {count > 0 && (
+        <p className="font-mono text-xs tabular-nums text-muted-foreground lg:hidden">
+          {formatRunCount(count)}
+        </p>
+      )}
+      <span
+        className={cn(
+          "hidden text-right font-mono text-[13px] tabular-nums lg:block",
+          count > 0 ? "text-foreground" : "text-muted-foreground"
+        )}
+      >
+        {count.toLocaleString("en-US")}
+      </span>
+    </>
+  );
+}
+
+function LastRunDetails({ workflow }: { workflow: WorkflowWithRunCount }) {
+  const isDraft = workflow.status === WorkflowStatus.DRAFT;
+  // Relative/local-time strings differ between the server (UTC) and the
+  // browser, so only render them after mount to avoid hydration mismatches.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const { lastRunAt, lastRunStatus, lastRunId, nextRunAt } = workflow;
+  const runCount = workflow._count?.executionLogs ?? 0;
+  const hasRuns = Boolean(lastRunAt) || runCount > 0;
   const formattedStartedAt =
-    lastRunAt && formatDistanceToNow(lastRunAt, { addSuffix: true });
-  const nextSchedule = nextRunAt && format(nextRunAt, "yyyy-MM-dd HH:mm");
+    mounted && lastRunAt
+      ? formatDistanceToNow(lastRunAt, { addSuffix: true })
+      : null;
+  // Before mount, reserve the same monospace width as the local time so the
+  // "(HH:mm UTC)" part does not jump sideways once the real value appears
+  const nextSchedule =
+    mounted && nextRunAt ? (
+      format(nextRunAt, "yyyy-MM-dd HH:mm")
+    ) : (
+      <span aria-hidden className="invisible">
+        0000-00-00 00:00
+      </span>
+    );
   const nextScheduleUTC =
     nextRunAt && formatInTimeZone(nextRunAt, "UTC", "HH:mm");
   return (
-    <div className="bg-primary/5 px-4 py-1 flex justify-between items-center text-muted-foreground">
-      <div className="flex items-center text-sm gap-2">
-        {lastRunAt && (
-          <Link
-            href={`workflow/runs/${workflow.id}/${lastRunId}`}
-            className="flex items-center text-sm gap-2 group"
-          >
-            <span>Last run:</span>
-            <ExecutionStatusIndicator
-              status={lastRunStatus as WorkflowExecutionStatus}
+    <div className="flex min-w-0 flex-col gap-0.5 text-xs text-muted-foreground">
+      {lastRunAt ? (
+        <Link
+          href={
+            lastRunId
+              ? `/workflow/runs/${workflow.id}/${lastRunId}`
+              : `/workflow/runs/${workflow.id}`
+          }
+          className="group/last flex w-fit flex-col gap-0.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="inline-flex items-center gap-2 text-[13px] text-foreground group-hover/last:underline">
+            <span
+              aria-hidden
+              className={cn(
+                "size-1.5 shrink-0 rounded-full",
+                runDotColors[lastRunStatus as WorkflowExecutionStatus] ??
+                  "bg-muted-foreground/50"
+              )}
             />
-            <ExecutionStatusLabel
-              status={lastRunStatus as WorkflowExecutionStatus}
-            />
-            <span>{formattedStartedAt}</span>
-            <ChevronRightIcon
-              size={14}
-              className="-translate-x-[2px] group-hover:translate-x-0 transition"
-            />
-          </Link>
-        )}
-        {!lastRunAt && <p>No runs yet</p>}
-      </div>
-      {nextRunAt && (
-        <div className="flex items-center text-sm gap-2">
-          <ClockIcon size={12} />
-          <span>Next run at:</span>
-          <span>{nextSchedule}</span>
-          <span className="text-xs">({nextScheduleUTC} UTC)</span>
-        </div>
+            {formatRunStatus(lastRunStatus)}
+          </span>
+          <span className="font-mono">
+            {formattedStartedAt ?? (
+              // Reserve a typical width until the relative time is known
+              <span aria-hidden className="invisible">
+                about 2 hours ago
+              </span>
+            )}
+          </span>
+        </Link>
+      ) : (
+        !hasRuns && <p>No runs yet</p>
+      )}
+      {!isDraft && nextRunAt && (
+        <p className="font-mono tabular-nums">
+          Next {nextSchedule}{" "}
+          <span className="text-muted-foreground/70">
+            ({nextScheduleUTC} UTC)
+          </span>
+        </p>
       )}
     </div>
   );
+}
+
+// Readable form of a saved schedule for the row's second line; the raw
+// expression stays on the schedule button above it.
+function readableSchedule(cron: string | null) {
+  if (!cron) return "";
+  try {
+    const parsed = parseWorkflowSchedule(cron);
+    return parsed.isValid ? parsed.readableDescription : "";
+  } catch {
+    return "";
+  }
 }

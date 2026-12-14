@@ -4,8 +4,8 @@ import { MailIcon } from "lucide-react";
 
 export const SendEmailTask = {
   type: TaskType.SEND_EMAIL,
-  label: "Send Email",
-  icon: (props) => <MailIcon className="stroke-red-400" {...props} />,
+  label: "Send email",
+  icon: (props) => <MailIcon {...props} />,
   isEntryPoint: false,
   credits: 3,
   inputs: [
@@ -38,7 +38,7 @@ export const SendEmailTask = {
       required: true,
       hideHandle: true,
       options: [
-        { value: "text", label: "Plain Text" },
+        { value: "text", label: "Plain text" },
         { value: "html", label: "HTML" },
       ],
     },
@@ -46,7 +46,8 @@ export const SendEmailTask = {
       name: "Attachments",
       type: TaskParamType.STRING,
       required: false,
-      helperText: "Base64 encoded file data (optional)",
+      helperText:
+        "Base64 file data or data URL, or a JSON array of attachments (optional)",
       variant: "textarea",
     },
   ] as const,

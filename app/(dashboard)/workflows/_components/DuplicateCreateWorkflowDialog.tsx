@@ -1,10 +1,17 @@
 "use client";
 import React, { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { CopyIcon, Layers2Icon, Loader2 } from "lucide-react";
+import { CopyIcon, Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
-import CustomDialogHeader from "@/components/CustomDialogHeader";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import CustomDialogHeader, {
+  DialogActions,
+} from "@/components/CustomDialogHeader";
 import {
   duplicateWorkflowSchema,
   duplicateWorkflowSchemaType,
@@ -16,6 +23,7 @@ import {
   FormField,
   FormItem,
   FormLabel,
+  FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -39,21 +47,26 @@ export default function DuplicateCreateWorkflowDialog({ workflowId }: Props) {
 
   const { mutate, isPending } = useMutation({
     mutationFn: DuplicateWorkflow,
-    onSuccess: () => {
-      toast.success("Duplicate Workflow created successfully", {
+    onSuccess: (result) => {
+      if (result?.error) {
+        toast.error(result.error, { id: "duplicate-workflow" });
+        form.setError("name", { message: result.error });
+        return;
+      }
+      toast.success("Duplicate workflow created successfully", {
         id: "duplicate-workflow",
       });
-      setOpen((prev) => !prev);
+      setOpen(false);
     },
     onError: () => {
-      toast.error("Failed to create  duplicate workflow", {
+      toast.error("Failed to duplicate workflow", {
         id: "duplicate-workflow",
       });
     },
   });
   const onSubmit = useCallback(
     (values: duplicateWorkflowSchemaType) => {
-      toast.loading("Duplicate workflow creating...", {
+      toast.loading("Duplicating workflow...", {
         id: "duplicate-workflow",
       });
       mutate(values);
@@ -73,19 +86,25 @@ export default function DuplicateCreateWorkflowDialog({ workflowId }: Props) {
           variant={"ghost"}
           size={"icon"}
           className={cn(
-            "ml-2 transition-opacity duration-200 opacity-0 group-hover/card:opacity-100"
+            "h-7 w-7 shrink-0 text-muted-foreground opacity-0 transition-[opacity,background-color] duration-150 ease-out focus-visible:opacity-100 group-hover/card:opacity-100"
           )}
           title="Duplicate workflow"
+          aria-label="Duplicate workflow"
         >
-          <CopyIcon className="w-4 h-4 text-muted-foreground cursor-pointer" />
+          <CopyIcon strokeWidth={1.5} />
         </Button>
       </DialogTrigger>
       <DialogContent className="px-0">
-        <CustomDialogHeader icon={Layers2Icon} title="Duplicate workflow" />
-        <div className="p-6">
+        <CustomDialogHeader
+          icon={CopyIcon}
+          tone="purple"
+          title="Duplicate workflow"
+          subtitle="Creates a copy of this workflow as a new draft"
+        />
+        <div className="px-6 pt-1">
           <Form {...form}>
             <form
-              className="space-y-8 w-full"
+              className="w-full space-y-5"
               onSubmit={form.handleSubmit(onSubmit)}
             >
               <FormField
@@ -93,16 +112,18 @@ export default function DuplicateCreateWorkflowDialog({ workflowId }: Props) {
                 name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="flex gap-1 items-center">
-                      Name
-                      <p className="text-sm text-primary">(required)</p>
-                    </FormLabel>
+                    <FormLabel>Name</FormLabel>
                     <FormControl>
-                      <Input {...field} />
+                      <Input
+                        placeholder="e.g. Daily price check copy"
+                        autoFocus
+                        {...field}
+                      />
                     </FormControl>
                     <FormDescription>
                       Choose a descriptive and unique name
                     </FormDescription>
+                    <FormMessage />
                   </FormItem>
                 )}
               />
@@ -111,28 +132,38 @@ export default function DuplicateCreateWorkflowDialog({ workflowId }: Props) {
                 name="description"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="flex gap-1 items-center">
+                    <FormLabel className="flex items-center gap-1">
                       Description
-                      <p className="text-sm text-muted-foreground">
+                      <span className="font-normal text-muted-foreground">
                         (optional)
-                      </p>
+                      </span>
                     </FormLabel>
                     <FormControl>
-                      <Textarea className="resize-none" {...field} />
+                      <Textarea
+                        className="resize-none"
+                        rows={3}
+                        placeholder="What it scrapes and where the results go"
+                        {...field}
+                      />
                     </FormControl>
                     <FormDescription>
-                      Provide a broef description of what your workflow does.
-                      <br />
-                      This is optional but can help you remeber the
-                      workflow&apos;s purpose.
+                      A short note on what this workflow does
                     </FormDescription>
+                    <FormMessage />
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full" disabled={isPending}>
-                {!isPending && "Proceed"}
-                {isPending && <Loader2 className="animate-spin" />}
-              </Button>
+              <DialogActions>
+                <DialogClose asChild>
+                  <Button type="button" variant="outline" disabled={isPending}>
+                    Cancel
+                  </Button>
+                </DialogClose>
+                <Button type="submit" disabled={isPending}>
+                  {isPending && <Loader2 className="animate-spin" />}
+                  {isPending ? "Duplicating" : "Duplicate"}
+                </Button>
+              </DialogActions>
             </form>
           </Form>
         </div>

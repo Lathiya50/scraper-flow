@@ -4,15 +4,17 @@ import { Filter } from "lucide-react";
 
 export const FilterDataTask = {
  type:TaskType.FILTER_DATA,
-  label: "Extract Table Data",
+  label: "Filter data",
   icon: (props) => <Filter {...props} />,
   isEntryPoint: false,
   credits: 3,
   inputs: [
     {
       name: "data",
-      type: TaskParamType.JSON,
+      // A JSON array as text, e.g. Extract Table Data's output in JSON format
+      type: TaskParamType.STRING,
       label: "Data",
+      required: true,
     },
     {
       name: "query",
@@ -23,8 +25,9 @@ export const FilterDataTask = {
   outputs: [
     {
       name: "filteredData",
-      type: TaskParamType.JSON,
-      label: "Filtered Data",
+      // Text, so it can feed webhook, email, transform and other text inputs
+      type: TaskParamType.STRING,
+      label: "Filtered data",
     },
   ] as const,
 }satisfies WorkflowTask;

@@ -4,8 +4,8 @@ import { FileJson2Icon } from "lucide-react";
 
 export const ReadPropertyFromJsonTask = {
   type: TaskType.READ_PROPERTY_FROM_JSON,
-  label: "Read Property From JSON",
-  icon: (props) => <FileJson2Icon className="stroke-orange-400" {...props} />,
+  label: "Read property from JSON",
+  icon: (props) => <FileJson2Icon {...props} />,
   isEntryPoint: false,
   credits: 1,
   inputs: [

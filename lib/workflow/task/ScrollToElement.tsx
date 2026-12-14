@@ -4,8 +4,8 @@ import { ArrowUpIcon  } from "lucide-react";
 
 export const ScrollToElementTask = {
   type: TaskType.SCROLL_TO_ELEMENT,
-  label: "Scroll Element",
-  icon: (props) => <ArrowUpIcon className="stroke-orange-400" {...props} />,
+  label: "Scroll element",
+  icon: (props) => <ArrowUpIcon {...props} />,
   isEntryPoint: false,
   credits: 1,
   inputs: [

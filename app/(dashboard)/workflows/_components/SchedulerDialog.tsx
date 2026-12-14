@@ -6,16 +6,10 @@ import {
   DialogContent,
   DialogFooter,
   DialogTrigger,
-  DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import {
-  CalendarIcon,
-  ClockIcon,
-  TriangleAlertIcon,
-  TimerIcon,
-} from "lucide-react";
+import { CalendarPlusIcon, ClockIcon, CalendarClockIcon, TrashIcon } from "lucide-react";
 import CustomDialogHeader from "@/components/CustomDialogHeader";
 import { Input } from "@/components/ui/input";
 import { DialogClose } from "@radix-ui/react-dialog";
@@ -24,9 +18,18 @@ import { UpdateWorkflowCron } from "@/actions/workflows/updateWorkflowCron";
 import { toast } from "sonner";
 import cronstrue from "cronstrue";
 import { RemoveWorkflowSchedule } from "@/actions/workflows/removeWorkflowSchedule";
-import { Separator } from "@radix-ui/react-separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { parseWorkflowSchedule } from "@/lib/cron/scheduleParser";
+
+// Seconds are no longer offered (intervals must be at least 1 minute): show a
+// whole-minute seconds interval such as "120s" as minutes
+function toIntervalFields(value: string, unit: string) {
+  if (unit !== "s") return { value, unit };
+  const seconds = parseInt(value);
+  return seconds % 60 === 0
+    ? { value: String(seconds / 60), unit: "m" }
+    : { value: "", unit: "m" };
+}
 
 export default function SchedulerDialog(props: {
   cron: string | null;
@@ -36,47 +39,48 @@ export default function SchedulerDialog(props: {
   const [scheduleType, setScheduleType] = useState<"cron" | "interval">("cron");
   const [validSchedule, setValidSchedule] = useState(false);
   const [readableSchedule, setReadableSchedule] = useState("");
+  const [invalidReason, setInvalidReason] = useState("");
   const [intervalValue, setIntervalValue] = useState("");
   const [intervalUnit, setIntervalUnit] = useState("m");
 
   useEffect(() => {
+    setInvalidReason("");
     if (!schedule) {
       setValidSchedule(false);
       return;
     }
 
-    const intervalMatch = schedule.match(/^(\d+)([smhd])$/);
-    if (intervalMatch) {
-      const [, value, unit] = intervalMatch;
-
-      try {
-        const parsedSchedule = parseWorkflowSchedule(schedule);
-        if (parsedSchedule.isValid) {
-          setValidSchedule(true);
-          setReadableSchedule(parsedSchedule.readableDescription);
-          setScheduleType("interval");
-          setIntervalValue(value);
-          setIntervalUnit(unit);
-        } else {
-          setValidSchedule(false);
-        }
-      } catch (e) {
-        setValidSchedule(false);
+    // Same parser the server uses (UpdateWorkflowCron, cron route), so the
+    // preview rejects exactly what the server rejects (e.g. intervals < 1 minute)
+    let parsedSchedule: ReturnType<typeof parseWorkflowSchedule>;
+    try {
+      parsedSchedule = parseWorkflowSchedule(schedule);
+    } catch (e) {
+      setValidSchedule(false);
+      return;
+    }
+    if (!parsedSchedule.isValid) {
+      setValidSchedule(false);
+      if (
+        parsedSchedule.readableDescription !== "Invalid schedule expression"
+      ) {
+        setInvalidReason(parsedSchedule.readableDescription);
       }
       return;
     }
-    try {
-      // Use the common parseWorkflowSchedule function for cron expressions too
-      const parsedCronSchedule = parseWorkflowSchedule(schedule);
-      if (parsedCronSchedule.isValid && parsedCronSchedule.type === "cron") {
-        setValidSchedule(true);
-        setReadableSchedule(parsedCronSchedule.readableDescription);
-        setScheduleType("cron");
-      } else {
-        setValidSchedule(false);
-      }
-    } catch (e) {
-      setValidSchedule(false);
+
+    setValidSchedule(true);
+    if (parsedSchedule.type === "interval") {
+      const [, value, unit] = schedule.match(/^(\d+)([smhd])$/)!;
+      const fields = toIntervalFields(value, unit);
+      setReadableSchedule(parsedSchedule.readableDescription);
+      setScheduleType("interval");
+      setIntervalValue(fields.value);
+      setIntervalUnit(fields.unit);
+    } else {
+      // Cron expressions are evaluated in UTC
+      setReadableSchedule(`${parsedSchedule.readableDescription} (UTC)`);
+      setScheduleType("cron");
     }
   }, [schedule]);
 
@@ -104,22 +108,15 @@ export default function SchedulerDialog(props: {
   let savedScheduleDescription = "";
   if (workflowHasSchedule) {
     try {
-      // Check if it's an interval expression (e.g., "2m", "1h", "30s")
-      const intervalMatch = props.cron!.match(/^(\d+)([smhd])$/);
-      if (intervalMatch) {
-        // Use our custom function for interval formats
-        const parsedSchedule = parseWorkflowSchedule(props.cron!);
-        if (parsedSchedule.isValid) {
-          savedScheduleDescription = parsedSchedule.readableDescription;
-        } else {
-          savedScheduleDescription = props.cron!;
-        }
-      } else {
-        // Use cronstrue for standard cron expressions
-        savedScheduleDescription = cronstrue.toString(props.cron!, {
-          verbose: true,
-        });
-      }
+      const parsedSchedule = parseWorkflowSchedule(props.cron!);
+      savedScheduleDescription = parsedSchedule.isValid
+        ? parsedSchedule.type === "interval"
+          ? parsedSchedule.readableDescription
+          : // Cron expressions are evaluated in UTC, as in the preview
+            `${parsedSchedule.readableDescription} (UTC)`
+        : // e.g. a "30s" interval saved before sub-minute intervals were
+          // rejected: the scheduler no longer runs it
+          `${props.cron} (invalid)`;
     } catch (e) {
       savedScheduleDescription = props.cron!;
     }
@@ -138,62 +135,90 @@ export default function SchedulerDialog(props: {
     }
   }, [scheduleType, updateIntervalSchedule]);
 
+  // Drop unsaved edits when the dialog closes, so reopening it shows the
+  // saved schedule again
+  const resetForm = () => {
+    const savedInterval = props.cron?.match(/^(\d+)([smhd])$/);
+    const fields = savedInterval
+      ? toIntervalFields(savedInterval[1], savedInterval[2])
+      : { value: "", unit: "m" };
+    setScheduleType(savedInterval ? "interval" : "cron");
+    setIntervalValue(fields.value);
+    setIntervalUnit(fields.unit);
+    setSchedule(props.cron || "");
+  };
+
   return (
-    <Dialog>
+    <Dialog
+      onOpenChange={(open) => {
+        if (!open) resetForm();
+      }}
+    >
       <DialogTrigger asChild>
         <Button
-          variant="link"
+          variant="ghost"
           size="sm"
           className={cn(
-            "text-sm p-0 h-auto text-orange-500",
-            workflowHasSchedule && "text-primary"
+            "-ml-2 h-7 max-w-full gap-1.5 px-2 font-mono text-xs font-normal text-muted-foreground hover:text-foreground"
           )}
+          aria-label={
+            workflowHasSchedule
+              ? `Edit schedule: ${savedScheduleDescription}`
+              : undefined
+          }
         >
           {workflowHasSchedule && (
-            <div className="flex items-center gap-2">
-              <ClockIcon />
-              {savedScheduleDescription}
-            </div>
+            <>
+              <ClockIcon strokeWidth={1.5} />
+              <span className="truncate text-foreground">
+                {savedScheduleDescription.endsWith("(invalid)")
+                  ? savedScheduleDescription
+                  : props.cron}
+              </span>
+            </>
           )}
           {!workflowHasSchedule && (
-            <div className="flex items-center gap-1">
-              <TriangleAlertIcon className="size-3" />
-              Set schedule
-            </div>
+            <>
+              <CalendarPlusIcon strokeWidth={1.5} />
+              <span className="font-sans">Set schedule</span>
+            </>
           )}
         </Button>
       </DialogTrigger>
       <DialogContent className="px-0">
         <CustomDialogHeader
-          title="Schedule workflow execution"
-          icon={CalendarIcon}
+          icon={CalendarClockIcon}
+          tone="blue"
+          title="Schedule workflow"
+          subtitle="Run this workflow automatically on an interval or a cron expression. All times are in UTC"
         />
-        <div className="p-6 space-y-4">
-          <DialogDescription className="text-muted-foreground text-sm">
-            Set up automatic execution of your workflow using a simple interval
-            or cron expression. All times are in UTC.
-          </DialogDescription>
-
+        <div className="space-y-4 px-6">
           <Tabs
-            defaultValue={scheduleType}
-            onValueChange={(v) => setScheduleType(v as "cron" | "interval")}
+            value={scheduleType}
+            onValueChange={(v) => {
+              const type = v as "cron" | "interval";
+              setScheduleType(type);
+              // Rebuild the schedule for the destination tab, so neither the
+              // preview nor Save keeps the other tab's value
+              if (type === "interval") {
+                setSchedule(
+                  intervalValue ? `${intervalValue}${intervalUnit}` : ""
+                );
+              } else if (/^\d+[smhd]$/.test(schedule)) {
+                setSchedule("");
+              }
+            }}
           >
             <TabsList className="w-full">
               <TabsTrigger value="interval" className="flex-1">
-                <div className="flex items-center gap-2">
-                  <TimerIcon className="h-4 w-4" />
-                  Simple Interval
-                </div>
+                Interval
               </TabsTrigger>
               <TabsTrigger value="cron" className="flex-1">
-                <div className="flex items-center gap-2">
-                  <ClockIcon className="h-4 w-4" />
-                  Cron Expression
-                </div>
+                Cron expression
               </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="interval" className="pt-4 space-y-4">
+            <TabsContent value="interval" className="space-y-2 pt-3">
               <div className="flex items-center gap-2">
                 <Input
                   type="number"
@@ -201,90 +226,105 @@ export default function SchedulerDialog(props: {
                   min="1"
                   value={intervalValue}
                   onChange={(e) => {
-                    setIntervalValue(e.target.value);
-                    updateIntervalSchedule();
+                    const value = e.target.value;
+                    setIntervalValue(value);
+                    // Build from the new value, not the not-yet-updated state;
+                    // an emptied field must not keep the previous schedule
+                    setSchedule(value ? `${value}${intervalUnit}` : "");
                   }}
-                  className="w-24"
+                  className="w-24 font-mono tabular-nums"
+                  aria-label="Interval value"
                 />
                 <select
                   value={intervalUnit}
                   onChange={(e) => {
-                    setIntervalUnit(e.target.value);
-                    updateIntervalSchedule();
+                    const unit = e.target.value;
+                    setIntervalUnit(unit);
+                    if (intervalValue) setSchedule(`${intervalValue}${unit}`);
                   }}
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  aria-label="Interval unit"
+                  className="flex h-9 w-full rounded-lg border border-input bg-background px-3 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <option value="s">Seconds</option>
                   <option value="m">Minutes</option>
                   <option value="h">Hours</option>
                   <option value="d">Days</option>
                 </select>
               </div>
               <p className="text-xs text-muted-foreground">
-                The workflow will run repeatedly at this interval.
+                The workflow runs repeatedly at this interval
               </p>
             </TabsContent>
 
-            <TabsContent value="cron" className="pt-4 space-y-4">
+            <TabsContent value="cron" className="space-y-2 pt-3">
               <Input
-                placeholder="Cron expression (e.g. */5 * * * *)"
+                placeholder="*/5 * * * *"
                 value={scheduleType === "cron" ? schedule : ""}
                 onChange={(e) => setSchedule(e.target.value)}
+                className="font-mono"
+                aria-label="Cron expression"
               />
               <p className="text-xs text-muted-foreground">
-                Format: minute hour day-of-month month day-of-week
+                Format: <span className="font-mono">minute hour day-of-month month day-of-week</span>
               </p>
               <p className="text-xs text-muted-foreground">
-                Example: */5 * * * * (every 5 minutes)
+                Example: <span className="font-mono">*/5 * * * *</span> runs every 5 minutes
               </p>
             </TabsContent>
           </Tabs>
 
-          <div
-            className={cn(
-              "bg-accent rounded-md p-4 border text-sm border-destructive",
-              validSchedule && "border-primary text-primary"
-            )}
-          >
-            {validSchedule ? readableSchedule : "Invalid schedule format"}
-          </div>
-          {workflowHasSchedule && (
-            <DialogClose asChild>
-              <div className="px-0">
-                <Button
-                  className="w-full text-destructive border-destructive hover:text-destructive"
-                  variant={"outline"}
-                  disabled={
-                    mutation.isPending || removeScheduleMutation.isPending
-                  }
-                  onClick={() => {
-                    toast.loading("Removing schedule...", { id: "cron" });
-                    removeScheduleMutation.mutate(props.workflowId);
-                  }}
-                >
-                  Remove schedule
-                </Button>
-                <Separator className="my-4" />
-              </div>
-            </DialogClose>
+          {/* Only flag an error once the user has entered something */}
+          {(scheduleType === "cron"
+            ? schedule.trim() !== ""
+            : intervalValue.trim() !== "") || validSchedule ? (
+            <div
+              className={cn(
+                "rounded-lg border bg-secondary px-4 py-3 text-sm",
+                validSchedule
+                  ? "text-foreground"
+                  : "border-destructive/50 text-destructive"
+              )}
+            >
+              {validSchedule
+                ? readableSchedule
+                : invalidReason || "Invalid schedule format"}
+            </div>
+          ) : (
+            <div className="rounded-lg border bg-secondary px-4 py-3 text-sm text-muted-foreground">
+              Enter a schedule to see when the workflow will run
+            </div>
           )}
         </div>
-        <DialogFooter className="px-6 gap-2">
+        <DialogFooter className="items-center gap-2 border-t px-6 pt-4 sm:space-x-0">
+          {workflowHasSchedule && (
+            <DialogClose asChild>
+              <Button
+                variant={"ghost"}
+                className="text-destructive hover:bg-destructive/10 hover:text-destructive sm:mr-auto"
+                disabled={
+                  mutation.isPending || removeScheduleMutation.isPending
+                }
+                onClick={() => {
+                  toast.loading("Removing schedule...", { id: "cron" });
+                  removeScheduleMutation.mutate(props.workflowId);
+                }}
+              >
+                <TrashIcon strokeWidth={1.5} />
+                Remove schedule
+              </Button>
+            </DialogClose>
+          )}
           <DialogClose asChild>
-            <Button className="w-full" variant={"secondary"}>
-              Cancel
-            </Button>
+            <Button variant={"outline"}>Cancel</Button>
           </DialogClose>
           <DialogClose asChild>
             <Button
-              className="w-full"
               disabled={mutation.isPending || !validSchedule}
               onClick={() => {
                 toast.loading("Saving schedule...", { id: "cron" });
                 mutation.mutate({ id: props.workflowId, cron: schedule });
               }}
             >
-              Save
+              Save schedule
             </Button>
           </DialogClose>
         </DialogFooter>

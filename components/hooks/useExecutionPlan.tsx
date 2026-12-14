@@ -10,7 +10,8 @@ import { toast } from "sonner";
 
 const useExecutionPlan = () => {
   const { toObject } = useReactFlow();
-  const { setInvalidInputs, clearErrors } = useFlowValidation();
+  const { invalidInputs, setInvalidInputs, clearErrors } = useFlowValidation();
+  const hasInvalidInputs = invalidInputs.length > 0;
 
   const handleError = useCallback(
     (error: any) => {
@@ -40,10 +41,12 @@ const useExecutionPlan = () => {
       handleError(error);
       return null;
     }
-    clearErrors();
+    // clearErrors() always sets a fresh [] which re-renders every node card
+    // and input on the canvas; skip it when there is nothing to clear
+    if (hasInvalidInputs) clearErrors();
 
     return executionPlan;
-  }, [toObject, handleError, clearErrors]);
+  }, [toObject, handleError, clearErrors, hasInvalidInputs]);
   return generateExecutionPlan;
 };
 

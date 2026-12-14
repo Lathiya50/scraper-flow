@@ -1,8 +1,9 @@
 import React, { Suspense } from "react";
 import Topbar from "../../_components/topbar/Topbar";
 import { GetWorkflowExecutions } from "@/actions/workflows/getWorkflowExecutions";
-import { InboxIcon, Loader2Icon } from "lucide-react";
+import { InboxIcon } from "lucide-react";
 import ExecutionasTable from "./_components/ExecutionasTable";
+import RunsTableSkeleton from "./_components/RunsTableSkeleton";
 
 export default function ExecutionPage({
   params,
@@ -12,20 +13,14 @@ export default function ExecutionPage({
   };
 }) {
   return (
-    <div className="h-full w-full overflow-auto">
+    <div className="min-h-0 w-full flex-1 overflow-auto bg-background">
       <Topbar
         workflowId={params.workflowId}
         hideButtons
         title="All runs"
-        subtitle="List of all ypur workflow runs"
+        subtitle="Run history"
       />
-      <Suspense
-        fallback={
-          <div className="flex justify-center items-center w-full h-full">
-            <Loader2Icon size={30} className="animate-spin stroke-primary" />
-          </div>
-        }
-      >
+      <Suspense fallback={<RunsTableSkeleton />}>
         <ExecutionasTableWrapper workflowId={params.workflowId} />
       </Suspense>
     </div>
@@ -35,21 +30,23 @@ export default function ExecutionPage({
 async function ExecutionasTableWrapper({ workflowId }: { workflowId: string }) {
   const executions = await GetWorkflowExecutions(workflowId);
   if (!executions) {
-    return <div>No data</div>;
+    return <p className="px-6 py-6 text-sm text-muted-foreground">No data</p>;
   }
   if (executions.length === 0) {
     return (
-      <div className="container w-full py-6">
-        <div className="flex items-center flex-col gap-2 justify-center w-full h-full">
-          <div className="rounded-full bg-accent w-20 h-20 flex items-center justify-center">
-            <InboxIcon size={40} className="stroke-primary" />
+      <div className="container w-full py-16">
+        <div className="flex h-full w-full flex-col items-center justify-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg border bg-card">
+            <InboxIcon
+              size={16}
+              strokeWidth={1.5}
+              className="text-muted-foreground"
+            />
           </div>
           <div className="flex flex-col gap-1 text-center">
-            <p className="font-bold">
-              No runs have been triggered yet for this workflow
-            </p>
+            <p className="text-sm font-medium">No runs yet</p>
             <p className="text-sm text-muted-foreground">
-              You can trigger a new run in the editor page
+              Run this workflow from the editor to see it here
             </p>
           </div>
         </div>

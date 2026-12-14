@@ -1,8 +1,9 @@
 "use client";
 import React, { useEffect, useId, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import { ParamProps } from "@/types/appNode";
+import { ParamHelper, ParamLabel, paramFieldClass } from "./ParamLabel";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
@@ -15,7 +16,6 @@ import {
 } from "@/components/ui/select";
 import { useQuery } from "@tanstack/react-query";
 import { GetCredentialsForUser } from "@/actions/credentials/getCredentialsForUser";
-import { Badge } from "@/components/ui/badge";
 import { Mail, Key, Settings, ShieldCheck } from "lucide-react";
 import { CredentialType, CredentialTypeValue } from "@/schema/credential";
 
@@ -23,6 +23,7 @@ export default function CredentialsParam({
   param,
   value,
   updateNodeParamValue,
+  disabled,
 }: ParamProps) {
   const id = useId();
 
@@ -34,13 +35,27 @@ export default function CredentialsParam({
   const getCredentialIcon = (type: CredentialTypeValue) => {
     switch (type) {
       case CredentialType.SMTP_EMAIL:
-        return <Mail className="h-4 w-4" />;
+        return (
+          <Mail className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
+        );
       case CredentialType.API_KEY:
-        return <Key className="h-4 w-4" />;
+        return (
+          <Key className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
+        );
       case CredentialType.CUSTOM:
-        return <Settings className="h-4 w-4" />;
+        return (
+          <Settings
+            className="h-4 w-4 text-muted-foreground"
+            strokeWidth={1.5}
+          />
+        );
       default:
-        return <ShieldCheck className="h-4 w-4" />;
+        return (
+          <ShieldCheck
+            className="h-4 w-4 text-muted-foreground"
+            strokeWidth={1.5}
+          />
+        );
     }
   };
   const getCredentialTypeLabel = (type: CredentialTypeValue) => {
@@ -56,46 +71,55 @@ export default function CredentialsParam({
     }
   };
   return (
-    <div className="flex flex-col gap-1 w-full">
-      <Label htmlFor={id} className="text-xs flex">
-        {param.name}
-        {param.required && <p className="text-red-400 px-2">*</p>}
-      </Label>
+    <div className="flex w-full flex-col gap-1.5">
+      <ParamLabel param={param} htmlFor={id} />
       <Select
         defaultValue={value}
         onValueChange={(value) => updateNodeParamValue(value)}
+        disabled={disabled}
       >
-        <SelectTrigger className="w-full">
-          <SelectValue placeholder="Select an option" />{" "}
-          <SelectContent>
-            <SelectGroup>
-              <SelectLabel>Credentials</SelectLabel>
-              {query.data?.map((credential) => {
-                return (
-                  <SelectItem key={credential.id} value={credential.id}>
-                    <div className="flex items-center justify-between w-full">
-                      <div className="flex items-center gap-2">
-                        {getCredentialIcon(
-                          credential.type as CredentialTypeValue
-                        )}
-                        <span>{credential.name}</span>
-                      </div>
-                      <Badge variant="secondary" className="ml-2 text-xs">
-                        {getCredentialTypeLabel(
-                          credential.type as CredentialTypeValue
-                        )}
-                      </Badge>
+        <SelectTrigger id={id} className={cn(paramFieldClass, "w-full")}>
+          <SelectValue placeholder="Select an option" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            <SelectLabel>Credentials</SelectLabel>
+            {query.data?.length === 0 && (
+              <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                No credentials yet ·{" "}
+                <a
+                  href="/credentials"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-foreground underline underline-offset-2"
+                >
+                  Add one on the Credentials page
+                </a>
+              </p>
+            )}
+            {query.data?.map((credential) => {
+              return (
+                <SelectItem key={credential.id} value={credential.id}>
+                  <div className="flex items-center justify-between w-full">
+                    <div className="flex items-center gap-2">
+                      {getCredentialIcon(
+                        credential.type as CredentialTypeValue
+                      )}
+                      <span>{credential.name}</span>
                     </div>
-                  </SelectItem>
-                );
-              })}
-            </SelectGroup>
-          </SelectContent>
-        </SelectTrigger>{" "}
+                    <span className="ml-2 rounded-md bg-secondary px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                      {getCredentialTypeLabel(
+                        credential.type as CredentialTypeValue
+                      )}
+                    </span>
+                  </div>
+                </SelectItem>
+              );
+            })}
+          </SelectGroup>
+        </SelectContent>
       </Select>
-      {param.helperText && (
-        <p className="text-muted-foreground px-2 text-xs">{param.helperText}</p>
-      )}
+      <ParamHelper text={param.helperText} />
     </div>
   );
 }

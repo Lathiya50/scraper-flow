@@ -1,7 +1,7 @@
 import Topbar from "@/app/workflow/_components/topbar/Topbar";
-import { Loader2Icon } from "lucide-react";
 import React, { Suspense } from "react";
 import ExecutionViewerWrapper from "./_components/ExecutionViewerWrapper";
+import ExecutionViewerSkeleton from "./_components/ExecutionViewerSkeleton";
 
 export default function ExecutionViewerPage({
   params,
@@ -12,21 +12,15 @@ export default function ExecutionViewerPage({
   };
 }) {
   return (
-    <div className="flex flex-col h-screen w-full overflow-hidden">
+    <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
       <Topbar
         workflowId={params.workflowId}
-        title="Workflow run details"
-        subtitle={`Run ID: ${params.executionId}`}
+        title="Run details"
+        subtitle={params.executionId}
         hideButtons
       />
-      <section className="flex h-full overflow-auto">
-        <Suspense
-          fallback={
-            <div className="flex items-center justify-center w-full h-full">
-              <Loader2Icon className="size-10 animate-spin stroke-primary" />
-            </div>
-          }
-        >
+      <section className="flex min-h-0 flex-1 overflow-auto">
+        <Suspense fallback={<ExecutionViewerSkeleton />}>
           <ExecutionViewerWrapper executionId={params.executionId} />
         </Suspense>
       </section>

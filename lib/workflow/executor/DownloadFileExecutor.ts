@@ -2,15 +2,21 @@ import { ExecutionEnvironment } from "@/types/executor";
 import { DownloadFileTask } from "../task/DownloadFile";
 import * as fs from "fs";
 import * as path from "path";
+import * as os from "os";
+import { getUrlError } from "../urlGuard";
+import { guardPage } from "../pageGuard";
+import { safeFetchFollowRedirects } from "../safeHttp";
 
-// Helper function to download files using browser page (for cases requiring authentication/cookies)
+// Fallback for downloads that need the page's session/cookies
 async function downloadWithBrowser(
   page: any,
   url: string,
   environment: any
 ): Promise<Buffer | null> {
   try {
-    // Use page.evaluate to fetch the file using the browser's session
+    // The fetch below runs inside Chromium: request interception checks it
+    // and every redirect it follows (no-op if the page is already guarded)
+    await guardPage(page);
     const base64Data = await page.evaluate(async (downloadUrl: string) => {
       try {
         const response = await fetch(downloadUrl);
@@ -64,7 +70,6 @@ export async function DownloadFileExecutor(
     if (urlType === "direct") {
       downloadUrl = fileUrl;
 
-      // Validate the URL
       try {
         new URL(fileUrl);
       } catch (urlError) {
@@ -81,7 +86,6 @@ export async function DownloadFileExecutor(
         `Using direct URL: ${downloadUrl} with filename: ${filename}`
       );
     } else {
-      // Link selector
       try {
         const element = await page.$(fileUrl);
         if (!element) {
@@ -89,7 +93,6 @@ export async function DownloadFileExecutor(
           return false;
         }
 
-        // Get the URL from the element's href, src, or data-url attribute
         const downloadUrl_temp = await (page as any).evaluate((el: any) => {
           return (
             el.href ||
@@ -106,7 +109,6 @@ export async function DownloadFileExecutor(
           return false;
         }
 
-        // Handle relative URLs by resolving them against the current page URL
         if (
           !downloadUrl.startsWith("http://") &&
           !downloadUrl.startsWith("https://")
@@ -123,7 +125,6 @@ export async function DownloadFileExecutor(
           }
         }
 
-        // Validate the final URL
         try {
           new URL(downloadUrl);
         } catch (urlError) {
@@ -144,26 +145,35 @@ export async function DownloadFileExecutor(
       }
     }
 
+    const urlError = await getUrlError(downloadUrl);
+    if (urlError) {
+      environment.log.error(urlError);
+      return false;
+    }
+
     environment.log.info(`Starting download from: ${downloadUrl}`);
 
-    // Create downloads directory if it doesn't exist
-    const downloadDir = path.join(process.cwd(), "downloads");
-    if (!fs.existsSync(downloadDir)) {
-      fs.mkdirSync(downloadDir, { recursive: true });
+    // The file is handed on as base64 in "File data"; the disk copy is only a
+    // convenience. Use the OS temp dir: the project folder is read-only on
+    // serverless hosts (Vercel) and must not collect downloaded files.
+    const downloadDir = path.join(os.tmpdir(), "scraperflow-downloads");
+    // "File name" is user-controlled: strip any directory part so a value like
+    // "../../.env" cannot write outside the downloads directory
+    filename = path.basename(filename);
+    if (!filename || filename === "." || filename === "..") {
+      filename = `download_${Date.now()}`;
     }
-    const filePath = path.join(downloadDir, filename); // Download the file
+    const filePath = path.join(downloadDir, filename);
     environment.log.info(`Attempting to fetch: ${downloadUrl}`);
 
-    // Add timeout to prevent hanging downloads
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => {
-      controller.abort();
-      environment.log.error("Download timed out after 30 seconds");
-    }, 30000); // 30 second timeout
+    // Timeout covers reading the body too, so a slow stream cannot hang the run
+    const signal = AbortSignal.timeout(30000);
 
-    let response: Response;
+    let response: Response | undefined;
     try {
-      response = await fetch(downloadUrl, {
+      // Follow redirects by hand so each hop is checked like the first URL;
+      // safeFetch also checks the address it connects to (DNS rebinding)
+      response = await safeFetchFollowRedirects(downloadUrl, {
         headers: {
           "User-Agent":
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
@@ -173,18 +183,17 @@ export async function DownloadFileExecutor(
           Pragma: "no-cache",
         },
         method: "GET",
-        signal: controller.signal,
+        signal,
       });
     } catch (error: any) {
-      clearTimeout(timeoutId);
-      if (error.name === "AbortError") {
-        environment.log.error("Download was aborted due to timeout");
+      if (error.name === "TimeoutError" || error.name === "AbortError") {
+        environment.log.error("Download timed out after 30 seconds");
       } else {
         environment.log.error(`Fetch failed: ${error.message}`);
       }
       return false;
     }
-    clearTimeout(timeoutId);
+    if (!response) return false;
 
     environment.log.info(
       `Fetch response status: ${response.status} ${response.statusText}`
@@ -195,7 +204,6 @@ export async function DownloadFileExecutor(
       )}`
     );
 
-    // Initialize buffer variable
     let buffer: Buffer;
 
     if (!response.ok) {
@@ -203,7 +211,6 @@ export async function DownloadFileExecutor(
         `Direct fetch failed: ${response.status} ${response.statusText}`
       );
 
-      // Try alternative method using browser page for downloads that require session/cookies
       environment.log.info("Attempting browser-based download as fallback...");
       try {
         const browserBuffer = await downloadWithBrowser(
@@ -227,7 +234,6 @@ export async function DownloadFileExecutor(
         return false;
       }
     } else {
-      // Check content length if available
       const contentLength = response.headers.get("content-length");
       if (contentLength) {
         environment.log.info(`Expected content length: ${contentLength} bytes`);
@@ -235,7 +241,6 @@ export async function DownloadFileExecutor(
         environment.log.info("Content length not provided by server");
       }
 
-      // Convert response to buffer with error handling
       try {
         const arrayBuffer = await response.arrayBuffer();
         environment.log.info(
@@ -262,21 +267,20 @@ export async function DownloadFileExecutor(
       return false;
     }
 
-    fs.writeFileSync(filePath, buffer);
-    const fileSize = fs.statSync(filePath).size;
+    const fileSize = buffer.length;
+    try {
+      fs.mkdirSync(downloadDir, { recursive: true });
+      fs.writeFileSync(filePath, buffer);
+    } catch (writeError: any) {
+      environment.log.info(
+        `Could not save a disk copy (${writeError.message}); continuing with File data`
+      );
+    }
     environment.log.info(`File downloaded: ${filename} (${fileSize} bytes)`);
 
-    // Verify file was written correctly
-    if (fileSize === 0) {
-      environment.log.error("File was written but has 0 bytes");
-      return false;
-    }
-
-    // Convert to base64 with error handling
     let fileData = "";
     try {
       if (fileSize > 50 * 1024 * 1024) {
-        // 50MB limit
         environment.log.warning(
           `File ${filename} is very large (${fileSize} bytes), base64 conversion may be slow`
         );
@@ -293,10 +297,9 @@ export async function DownloadFileExecutor(
       environment.log.error(
         `Failed to convert file to base64: ${error.message}`
       );
-      return false; // Return false instead of continuing with empty data
+      return false;
     }
 
-    // Additional validation to ensure we have valid file data
     if (!fileData || fileData.length === 0) {
       environment.log.error("No file data available after processing");
       return false;

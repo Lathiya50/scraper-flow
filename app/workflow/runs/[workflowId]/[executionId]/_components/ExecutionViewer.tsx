@@ -5,7 +5,7 @@ import {
   ExecutionPhaseStatus,
   WorkflowExecutionStatus,
 } from "@/types/workflow";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarIcon,
   CircleDashedIcon,
@@ -30,10 +30,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatDistanceToNow } from "date-fns";
 import { Separator } from "@/components/ui/separator";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { DatesToDurationString } from "@/lib/helper/dates";
 import { GetPhasesTotalCost } from "@/lib/helper/phases";
 import { GetWorkflowPhaseDetails } from "@/actions/workflows/getWorkflowPhaseDetails";
@@ -42,35 +39,82 @@ import { ExecutionLog } from "@prisma/client";
 import { cn } from "@/lib/utils";
 import { LogLevel } from "@/types/log";
 import PhaseStatusBadge from "./PhaseStatusBadge";
+import { TaskRegistry } from "@/lib/workflow/task/registry";
+import { taskColor } from "@/lib/workflow/task/colors";
+import { TaskType } from "@/types/TaskType";
 import ReactCountUpWrapper from "@/components/ReactCountUpWrapper";
 import ScreenshotDownload from "@/components/screenshot/ScreenshotDownload";
 import FileDownload from "@/components/file/FileDownload";
+import RelativeTime from "../../_components/RelativeTime";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ExecutionDetailSkeleton } from "./ExecutionViewerSkeleton";
 
 type ExecutionData = Awaited<ReturnType<typeof GetWorkflowExecutionWithPhases>>;
 interface Props {
   initialData: ExecutionData;
 }
+
+type ExecutionPhase = NonNullable<ExecutionData>["phases"][number];
+
+// Phase to auto-select: the most recently started one while the run is in
+// progress, otherwise the most recently completed one.
+function pickPhaseToSelect(phases: ExecutionPhase[], isRunning: boolean) {
+  if (isRunning) {
+    return phases.toSorted((a, b) => (a.startedAt! > b.startedAt! ? -1 : 1))[0];
+  }
+  return phases.toSorted((a, b) =>
+    a.completedAt! > b.completedAt! ? -1 : 1
+  )[0];
+}
+
 function ExecutionViewer({ initialData }: Props) {
-  const [selectedPhase, setSelectedPhase] = useState<string | null>(null);
+  // Seed the selection from the server data so the first paint already shows
+  // the right phase instead of an empty "No phase selected" frame
+  const [selectedPhase, setSelectedPhase] = useState<string | null>(
+    () =>
+      pickPhaseToSelect(
+        initialData?.phases || [],
+        initialData?.status === WorkflowExecutionStatus.RUNNING
+      )?.id ?? null
+  );
 
   const query = useQuery({
     queryKey: ["execution", initialData?.id],
     initialData,
     queryFn: () => GetWorkflowExecutionWithPhases(initialData!.id),
     refetchInterval: (query) => {
-      return query.state.data?.status === WorkflowExecutionStatus.RUNNING
+      // Executions are created as PENDING and switched to RUNNING in the
+      // background, so keep polling until a terminal status is reached.
+      const status = query.state.data?.status;
+      return status === WorkflowExecutionStatus.RUNNING ||
+        status === WorkflowExecutionStatus.PENDING
         ? 1000
         : false;
     },
   });
 
+  const queryClient = useQueryClient();
+  const executionStatus = query.data?.status;
+  useEffect(() => {
+    // Refresh credit balance / run lists once the execution has finished
+    if (
+      executionStatus === WorkflowExecutionStatus.COMPLETED ||
+      executionStatus === WorkflowExecutionStatus.FAILED
+    ) {
+      queryClient.invalidateQueries({ queryKey: ["user-available-credits"] });
+      queryClient.invalidateQueries({ queryKey: ["executions"] });
+    }
+  }, [executionStatus, queryClient]);
+
+  const isRunning = query.data?.status === WorkflowExecutionStatus.RUNNING;
+
   const phaseDetails = useQuery({
     queryKey: ["phaseDetails", selectedPhase, query.data?.status],
     queryFn: () => GetWorkflowPhaseDetails(selectedPhase!),
-    enabled: selectedPhase !== null,
+    // Details are hidden while the run is in progress, and the auto-selected
+    // phase moves with each step; don't fetch details nobody can see
+    enabled: selectedPhase !== null && !isRunning,
   });
-
-  const isRunning = query.data?.status === WorkflowExecutionStatus.RUNNING;
 
   const duration = DatesToDurationString(
     query.data?.completedAt,
@@ -80,48 +124,47 @@ function ExecutionViewer({ initialData }: Props) {
 
   useEffect(() => {
     const phases = query?.data?.phases || [];
+    const phaseToSelect = pickPhaseToSelect(phases, isRunning);
     if (isRunning) {
-      const phaseToSelect = phases.toSorted((a, b) =>
-        a.startedAt! > b.startedAt! ? -1 : 1
-      )[0];
       setSelectedPhase(phaseToSelect?.id);
       return;
     }
-    const phaseToSelect = phases.toSorted((a, b) =>
-      a.completedAt! > b.completedAt! ? -1 : 1
-    )[0];
-    setSelectedPhase(phaseToSelect?.id);
+    // Keep the phase the user picked when the data is refetched (e.g. on
+    // window focus); only auto-select when nothing valid is selected.
+    setSelectedPhase((current) =>
+      current && phases.some((phase) => phase.id === current)
+        ? current
+        : phaseToSelect?.id ?? null
+    );
   }, [query?.data?.phases, isRunning, setSelectedPhase]);
 
   return (
-    <div className="flex w-full h-full">
-      <aside className="w-[440px] min-w-[440px] max-w-[440px] border-r-2 border-separate flex flex-grow flex-col overflow-hidden">
-        <div className="py-4 px-2">
-          {/* Status label */}
+    <div className="flex h-full w-full">
+      <aside className="flex w-[360px] min-w-[360px] max-w-[360px] flex-grow flex-col overflow-hidden border-r bg-sidebar">
+        <dl className="flex flex-col gap-0.5 px-2 py-3">
           <ExecutionLabel
             icon={CircleDashedIcon}
             label="Status"
             value={
-              <div className="font-semibold capitalize flex gap-2 items-center">
+              <span className="flex items-center gap-2 capitalize">
                 <PhaseStatusBadge
                   status={query.data?.status as ExecutionPhaseStatus}
                 />
-                <span>{query?.data?.status}</span>
-              </div>
+                <span>{query?.data?.status?.toLowerCase()}</span>
+              </span>
             }
           />
 
-          {/* Started at label */}
           <ExecutionLabel
             icon={CalendarIcon}
-            label="Started at"
+            label="Started"
             value={
-              <span className="lowercase">
-                {query.data?.startedAt
-                  ? formatDistanceToNow(new Date(query?.data?.startedAt), {
-                      addSuffix: true,
-                    })
-                  : "-"}
+              <span>
+                {query.data?.startedAt ? (
+                  <RelativeTime date={query.data.startedAt} />
+                ) : (
+                  "-"
+                )}
               </span>
             }
           />
@@ -130,85 +173,106 @@ function ExecutionViewer({ initialData }: Props) {
             label="Duration"
             value={
               duration ? (
-                duration
+                <span className="font-mono tabular-nums">{duration}</span>
               ) : (
-                <Loader2Icon className="animate-spin" size={20} />
+                // Same height as the text so the row doesn't change size
+                <Skeleton className="h-4 w-12" />
               )
             }
           />
           <ExecutionLabel
             icon={CoinsIcon}
-            label="Credits Consumed"
-            value={<ReactCountUpWrapper value={creditConsumed} />}
+            label="Credits"
+            value={
+              <span className="font-mono tabular-nums">
+                <ReactCountUpWrapper value={creditConsumed} />
+              </span>
+            }
           />
-        </div>
+        </dl>
         <Separator />
-        <div className="flex justify-center items-center py-2 px-4">
-          <div className="text-muted-foreground flex items-center gap-2">
-            <WorkflowIcon size={20} className="stroke-muted-foreground/80" />
-            <span className="font-semibold">Phases</span>
-          </div>
+        <div className="flex h-10 items-center gap-2 px-4">
+          <WorkflowIcon
+            size={14}
+            strokeWidth={1.5}
+            className="text-muted-foreground"
+          />
+          <span className="text-xs text-muted-foreground">Phases</span>
         </div>
-        <Separator />
-        <div className="overflow-auto h-full px-2 py-4">
+        <div className="flex h-full flex-col gap-0.5 overflow-auto px-2 pb-4">
           {query.data?.phases.map((phase, index) => (
-            <Button
+            <button
+              type="button"
               key={phase.id}
-              className="w-full justify-between"
-              variant={selectedPhase === phase.id ? "secondary" : "ghost"}
+              aria-current={selectedPhase === phase.id ? "true" : undefined}
+              className={cn(
+                "flex h-9 w-full shrink-0 items-center gap-3 rounded-lg px-2 text-left text-[13px] transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                selectedPhase === phase.id && "bg-secondary hover:bg-secondary"
+              )}
               onClick={() => {
                 if (isRunning) return;
                 setSelectedPhase(phase.id);
               }}
             >
-              <div className="flex items-center gap-2">
-                <Badge variant="outline">{index + 1}</Badge>
-                <p className="font-semibold">{phase.name}</p>
-              </div>
-              <PhaseStatusBadge status={phase.status as ExecutionPhaseStatus} />
-            </Button>
+              <span className="w-5 shrink-0 text-right font-mono text-xs tabular-nums text-muted-foreground">
+                {index + 1}
+              </span>
+              <PhaseTaskIcon nodeJson={phase.node} />
+              <span className="min-w-0 flex-1 truncate">{phase.name}</span>
+              <PhaseStatusBadge
+                status={phase.status as ExecutionPhaseStatus}
+                runFinished={
+                  query.data?.status === WorkflowExecutionStatus.COMPLETED ||
+                  query.data?.status === WorkflowExecutionStatus.FAILED
+                }
+              />
+            </button>
           ))}
         </div>
       </aside>
-      <div className="flex w-full h-full">
+      <div className="flex h-full w-full bg-background">
         {isRunning && (
-          <div className="flex flex-col gap-2 items-center justify-center w-full h-full">
-            <p className="font-bold">Run is in progress, please wait</p>
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2">
+            <Loader2Icon
+              size={16}
+              strokeWidth={1.5}
+              className="animate-spin text-primary"
+            />
+            <p className="text-sm text-muted-foreground">Run in progress</p>
           </div>
         )}
         {!isRunning && !selectedPhase && (
-          <div className="flex flex-col gap-2 items-center justify-center w-full h-full">
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2">
             <div className="flex flex-col gap-1 text-center">
-              <p className="font-bold">No phase selected</p>
+              <p className="text-sm font-medium">No phase selected</p>
               <p className="text-sm text-muted-foreground">
                 Select a phase to view details
               </p>
             </div>
           </div>
         )}
+        {!isRunning && selectedPhase && phaseDetails.isLoading && (
+          <ExecutionDetailSkeleton />
+        )}
         {!isRunning && selectedPhase && phaseDetails.data && (
-          <div className="flex flex-col py-4 container gap-4 overflow-auto">
-            <div className="flex gap-2 items-center">
-              <Badge variant={"outline"} className="space-x-4">
-                <div className="flex gap-1 items-center">
-                  <CoinsIcon size={18} className="stroke-muted-foreground" />
-                  <span>Credits</span>
-                  <span>{phaseDetails?.data?.creditsConsumed}</span>
-                </div>
-              </Badge>
-              <Badge variant={"outline"} className="space-x-4">
-                <div className="flex gap-1 items-center">
-                  <ClockIcon size={18} className="stroke-muted-foreground" />
-                  <span>Duration</span>
-                  <span>
-                    {DatesToDurationString(
-                      phaseDetails.data.completedAt,
-                      phaseDetails.data.startedAt
-                    ) || "-"}
-                  </span>
-                </div>
-              </Badge>
-            </div>
+          <div className="container flex max-w-4xl flex-col gap-4 overflow-auto py-6">
+            <dl className="flex items-center gap-6 text-[13px]">
+              <div className="flex items-center gap-2">
+                <dt className="text-muted-foreground">Credits</dt>
+                <dd className="font-mono tabular-nums">
+                  {phaseDetails?.data?.creditsConsumed}
+                </dd>
+              </div>
+              <div className="flex items-center gap-2">
+                <dt className="text-muted-foreground">Duration</dt>
+                <dd className="font-mono tabular-nums">
+                  {DatesToDurationString(
+                    phaseDetails.data.completedAt,
+                    phaseDetails.data.startedAt
+                  ) || "-"}
+                </dd>
+              </div>
+            </dl>
             <ParamaterViews
               title="Inputs"
               subTitle="Inputs used for this phase"
@@ -216,7 +280,7 @@ function ExecutionViewer({ initialData }: Props) {
             />
             <ParamaterViews
               title="Outputs"
-              subTitle="Outputs used for this phase"
+              subTitle="Outputs produced by this phase"
               phasesJson={phaseDetails.data.outputs}
             />
             <LogViewer logs={phaseDetails.data.logs} />
@@ -240,14 +304,12 @@ function ExecutionLabel({
 }) {
   const Icon = icon;
   return (
-    <div className="flex justify-between items-center py-2 px-4 text-sm">
-      <div className="text-muted-foreground flex items-center gap-2">
-        <Icon size={20} className="stroke-muted-foreground/80" />
+    <div className="flex h-9 items-center justify-between px-2 text-[13px]">
+      <dt className="flex items-center gap-2 text-muted-foreground">
+        <Icon size={14} strokeWidth={1.5} />
         <span>{label}</span>
-      </div>
-      <div className="font-semibold capitalize flex gap-2 items-center">
-        {value}
-      </div>
+      </dt>
+      <dd className="flex items-center gap-2">{value}</dd>
     </div>
   );
 }
@@ -263,14 +325,12 @@ function ParamaterViews({
 }) {
   const params = phasesJson ? JSON.parse(phasesJson) : undefined;
 
-  // Check if this is a screenshot output
   const hasScreenshot =
     params &&
     params["Screenshot"] &&
     params["Screenshot"].startsWith("data:image/");
   const screenshotName = (params && params["Screenshot name"]) || "screenshot";
 
-  // Check if this is a file data output
   const hasFileData =
     params &&
     params["File data"] &&
@@ -280,22 +340,23 @@ function ParamaterViews({
 
   return (
     <Card>
-      <CardHeader className="rounded-lg rounded-b-none border-b py-4 bg-gray-50 dark:bg-background">
-        <CardTitle className="text-base">{title}</CardTitle>
-        <CardDescription className="text-muted-foreground text-sm">
-          {subTitle}
-        </CardDescription>
+      <CardHeader className="space-y-0.5 border-b px-4 py-3">
+        <CardTitle className="text-sm font-medium">{title}</CardTitle>
+        <CardDescription className="text-xs">{subTitle}</CardDescription>
       </CardHeader>
-      <CardContent className="py-4">
+      <CardContent className="p-4">
         <div className="flex flex-col gap-2">
           {(!params || Object.keys(params).length === 0) && (
-            <p className="text-sm">No parameters generated by this phase</p>
+            <p className="text-[13px] text-muted-foreground">
+              No parameters for this phase
+            </p>
           )}
 
-          {/* Show screenshot viewer if this is a screenshot output */}
           {title === "Outputs" && hasScreenshot && (
             <div className="mb-4">
-              <h3 className="text-sm font-medium mb-2">Screenshot Preview</h3>
+              <h3 className="mb-2 text-[13px] font-medium">
+                Screenshot preview
+              </h3>
               <ScreenshotDownload
                 dataUrl={params["Screenshot"]}
                 fileName={screenshotName}
@@ -303,10 +364,9 @@ function ParamaterViews({
             </div>
           )}
 
-          {/* Show file download if this is a file data output */}
           {title === "Outputs" && hasFileData && (
             <div className="mb-4">
-              <h3 className="text-sm font-medium mb-2">File Download</h3>
+              <h3 className="mb-2 text-[13px] font-medium">File download</h3>
               <FileDownload
                 base64Data={params["File data"]}
                 fileName={fileName}
@@ -316,7 +376,7 @@ function ParamaterViews({
 
           {params &&
             Object.entries(params).map(([key, value]) => {
-              // Skip displaying File data in the regular input field since we show it as a download
+              // Already shown as a download above
               if (key === "File data" && title === "Outputs" && hasFileData) {
                 return null;
               }
@@ -324,14 +384,14 @@ function ParamaterViews({
               return (
                 <div
                   key={key}
-                  className="flex justify-between items-center space-y-1"
+                  className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-4"
                 >
-                  <p className="text-sm text-muted-foreground flex-1 base-1/3">
+                  <p className="truncate text-[13px] text-muted-foreground">
                     {key}
                   </p>
                   <Input
                     readOnly
-                    className="flex-1 base-2/3"
+                    className="h-8 rounded-md bg-secondary px-2.5 font-mono text-xs focus-visible:ring-1 focus-visible:ring-offset-0 md:text-xs"
                     value={value as string}
                   />
                 </div>
@@ -347,42 +407,46 @@ function LogViewer({ logs }: { logs: ExecutionLog[] | undefined }) {
   if (!logs || logs.length === 0) return null;
   return (
     <Card>
-      <CardHeader className="rounded-lg rounded-b-none border-b py-4 bg-gray-50 dark:bg-background">
-        <CardTitle className="text-base">Logs</CardTitle>
-        <CardDescription className="text-muted-foreground text-sm">
+      <CardHeader className="space-y-0.5 border-b px-4 py-3">
+        <CardTitle className="text-sm font-medium">Logs</CardTitle>
+        <CardDescription className="text-xs">
           Logs generated by this phase
         </CardDescription>
       </CardHeader>
       <CardContent className="p-0">
         <Table>
-          <TableHeader className="text-muted-foreground text-sm">
-            <TableRow>
-              <TableHead>Time</TableHead>
-              <TableHead>Level</TableHead>
-              <TableHead>Message</TableHead>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="h-9 px-4 text-xs font-normal">
+                Time
+              </TableHead>
+              <TableHead className="h-9 px-4 text-xs font-normal">
+                Level
+              </TableHead>
+              <TableHead className="h-9 px-4 text-xs font-normal">
+                Message
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {logs?.map((log) => (
-              <TableRow key={log.id} className="text-muted-foreground">
+              <TableRow key={log.id} className="align-top">
                 <TableCell
-                  width={190}
-                  className="text-xs text-muted-foreground p-[2px] pl-4"
+                  width={200}
+                  className="whitespace-nowrap px-4 py-2 font-mono text-xs tabular-nums text-muted-foreground"
                 >
                   {log.timestamp.toISOString()}
                 </TableCell>
                 <TableCell
                   width={80}
                   className={cn(
-                    "uppercase text-xs text-bold p-[3px] pl-4",
-                    (log.logLevel as LogLevel) === "error" &&
-                      "text-destructive",
-                    (log.logLevel as LogLevel) === "info" && "text-primary"
+                    "px-4 py-2 font-mono text-xs text-muted-foreground",
+                    (log.logLevel as LogLevel) === "error" && "text-destructive"
                   )}
                 >
                   {log.logLevel}
                 </TableCell>
-                <TableCell className="text-sm flex-1 p-[3px] pl-4">
+                <TableCell className="px-4 py-2 text-[13px]">
                   {log.message}
                 </TableCell>
               </TableRow>
@@ -391,5 +455,26 @@ function LogViewer({ logs }: { logs: ExecutionLog[] | undefined }) {
         </Table>
       </CardContent>
     </Card>
+  );
+}
+
+function phaseTaskType(nodeJson: string): TaskType | undefined {
+  try {
+    return (JSON.parse(nodeJson) as { data?: { type?: TaskType } }).data?.type;
+  } catch {
+    return undefined;
+  }
+}
+
+function PhaseTaskIcon({ nodeJson }: { nodeJson: string }) {
+  const type = phaseTaskType(nodeJson);
+  const task = type ? TaskRegistry[type] : undefined;
+  if (!task) return null;
+  return (
+    <task.icon
+      size={15}
+      strokeWidth={1.5}
+      className={cn("shrink-0", taskColor(type).text)}
+    />
   );
 }

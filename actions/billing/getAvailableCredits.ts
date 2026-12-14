@@ -1,6 +1,6 @@
 "use server";
 
-import prisma from "@/lib/prisma";
+import { ensureUserBalance } from "@/lib/billing/userBalance";
 import { auth } from "@clerk/nextjs/server";
 
 export async function GetAvailableCredits() {
@@ -8,11 +8,8 @@ export async function GetAvailableCredits() {
   if (!userId) {
     throw new Error("User not found");
   }
-  const balance = await prisma.userBalance.findUnique({
-    where: { userId },
-  });
-  if (!balance) {
-    return -1;
-  }
+  // Creates the free starting balance if the user never went through /setup,
+  // instead of returning -1 and leaving them unable to run anything.
+  const balance = await ensureUserBalance(userId);
   return balance.credits;
 }

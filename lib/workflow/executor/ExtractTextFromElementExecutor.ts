@@ -18,11 +18,16 @@ export async function ExtractTextFromElementExecutor(
     }
     const $ = cheerio.load(html);
     const element = $(selector);
-    if (!element) {
-      environment.log.error(`Element not found for selector`);
+    if (element.length === 0) {
+      environment.log.error(`No element found for selector "${selector}"`);
       return false;
     }
-    const extractedText = $.text(element);
+    // One line per matched element, so several matches don't run together
+    const extractedText = element
+      .map((_, el) => $(el).text().trim())
+      .get()
+      .filter(Boolean)
+      .join("\n");
     if (!extractedText) {
       environment.log.error(`Extracted text not found`);
       return false;

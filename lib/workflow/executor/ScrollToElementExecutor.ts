@@ -10,9 +10,14 @@ export async function ScrollToElementExecutor(
     const selector = environment.getInput("Selector");
     if (!selector) {
       environment.log.error("Input Selector is required");
+      return false;
     }
 
     const page = environment.getPage() as Page;
+    if (!page) {
+      environment.log.error("No page found");
+      return false;
+    }
     await page.evaluate((selector: string) => {
       const element = document.querySelector(selector);
       if (!element) {

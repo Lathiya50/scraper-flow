@@ -6,25 +6,26 @@ import React from "react";
 interface LogoProps {
   fontSize?: string;
   iconSize?: number;
+  // Inside the app the logo goes to the dashboard home; the auth pages pass "/"
+  href?: string;
 }
-const Logo = ({ fontSize = "text-2xl", iconSize = 20 }: LogoProps) => {
+const Logo = ({
+  fontSize = "text-base",
+  iconSize = 16,
+  href = "/home",
+}: LogoProps) => {
   return (
     <Link
-      href={"/"}
+      href={href}
       className={cn(
-        "text-2xl font-extrabold flex items-center gap-2",
+        "flex items-center gap-2.5 font-semibold tracking-tight text-foreground",
         fontSize
       )}
     >
-      <div className="rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 p-2">
-        <SquareDashedMousePointer size={iconSize} className="stroke-white" />
-      </div>
-      <div>
-        <span className="bg-gradient-to-r from-emerald-500 to-emerald-600 bg-clip-text text-transparent">
-          Scraper
-        </span>
-        <span className="text-stone-700 dark:text-stone-300">Flow</span>
-      </div>
+      <span className="flex items-center justify-center rounded-lg bg-primary p-1.5 text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]">
+        <SquareDashedMousePointer size={iconSize} strokeWidth={1.75} />
+      </span>
+      <span>ScraperFlow</span>
     </Link>
   );
 };

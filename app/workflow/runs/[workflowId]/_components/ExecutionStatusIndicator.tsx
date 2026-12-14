@@ -3,16 +3,16 @@ import { WorkflowExecutionStatus } from "@/types/workflow";
 import React from "react";
 
 const indicatorColors: Record<WorkflowExecutionStatus, string> = {
-  PENDING: "bg-slate-400",
-  RUNNING: "bg-yellow-400",
-  FAILED: "bg-red-400",
-  COMPLETED: "bg-emerald-600",
+  PENDING: "bg-muted-foreground/60",
+  RUNNING: "bg-primary",
+  FAILED: "bg-destructive",
+  COMPLETED: "bg-success",
 };
 const labelColors: Record<WorkflowExecutionStatus, string> = {
-  PENDING: "text-slate-400",
-  RUNNING: "text-yellow-400",
-  FAILED: "text-red-400",
-  COMPLETED: "text-emerald-600",
+  PENDING: "text-muted-foreground",
+  RUNNING: "text-primary",
+  FAILED: "text-destructive",
+  COMPLETED: "text-success",
 };
 
 function ExecutionStatusIndicator({
@@ -21,7 +21,12 @@ function ExecutionStatusIndicator({
   status: WorkflowExecutionStatus;
 }) {
   return (
-    <div className={cn("w-2 h-2 rounded-full", indicatorColors[status])} />
+    <div
+      className={cn(
+        "h-1.5 w-1.5 shrink-0 rounded-full",
+        indicatorColors[status]
+      )}
+    />
   );
 }
 
@@ -32,5 +37,9 @@ export function ExecutionStatusLabel({
 }: {
   status: WorkflowExecutionStatus;
 }) {
-  return <span className={cn("lowercase", labelColors[status])}>{status}</span>;
+  return (
+    <span className={cn("capitalize", labelColors[status])}>
+      {status.toLowerCase()}
+    </span>
+  );
 }

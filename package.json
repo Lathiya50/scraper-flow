@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/check-env.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/check-env.mjs --prod",
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "next lint",
@@ -11,7 +13,9 @@
     "prisma:generate": "prisma generate",
     "prisma:studio": "prisma studio",
     "prisma": "npx prisma studio",
-    "migrate": "npx prisma migrate dev"
+    "migrate": "npx prisma migrate dev",
+    "check-env": "node scripts/check-env.mjs",
+    "screenshots": "node --env-file=.env scripts/capture-screenshots.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.9.9",
@@ -47,6 +51,7 @@
     "@sparticuz/chromium-min": "^123.0.1",
     "@tanstack/react-query": "^5.63.0",
     "@types/nodemailer": "^6.4.17",
+    "@vercel/functions": "^4.0.0",
     "@xyflow/react": "^12.3.6",
     "cheerio": "^1.0.0-rc.12",
     "class-variance-authority": "^0.7.1",
@@ -57,6 +62,7 @@
     "date-fns": "^3.6.0",
     "date-fns-tz": "^3.2.0",
     "embla-carousel-react": "^8.5.2",
+    "geist": "^1.10.0",
     "input-otp": "^1.4.2",
     "lucide-react": "^0.469.0",
     "next": "^14.1.0",

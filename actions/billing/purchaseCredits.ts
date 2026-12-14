@@ -16,12 +16,14 @@ export const PurchaseCredits = async (packId: PackId) => {
     throw new Error("Invalid pack ");
   }
   const priceId = selectedPack.priceId;
+  if (!priceId) {
+    throw new Error("Price is not configured for this pack");
+  }
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
     invoice_creation: {
       enabled: true,
     },
-    // payment_method_types: ["card"],
     line_items: [
       {
         price: priceId,

@@ -29,6 +29,7 @@ yarn-error.log*
 .env*.local
 .env
 .env.*
+!.env.example
 
 .cache
 
@@ -38,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# files saved by the Download File node in older versions
+/downloads

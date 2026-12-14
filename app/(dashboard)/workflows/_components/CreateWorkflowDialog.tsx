@@ -1,10 +1,17 @@
 "use client";
 import React, { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Layers2Icon, Loader2 } from "lucide-react";
+import { Loader2, PlusIcon, WorkflowIcon } from "lucide-react";
 import { useForm } from "react-hook-form";
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
-import CustomDialogHeader from "@/components/CustomDialogHeader";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import CustomDialogHeader, {
+  DialogActions,
+} from "@/components/CustomDialogHeader";
 import {
   createWorkflowSchema,
   createWorkflowSchemaType,
@@ -16,6 +23,7 @@ import {
   FormField,
   FormItem,
   FormLabel,
+  FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -38,8 +46,13 @@ function CreateWorkflowDialog(props: CreateWorkflowDialogProps) {
 
   const { mutate, isPending } = useMutation({
     mutationFn: CreateWorkFlow,
-    onSuccess: () => {
-      toast.success("Workflow created successfully", {
+    onSuccess: (result) => {
+      if (result?.error) {
+        toast.error(result.error, { id: "create-workflow-success" });
+        form.setError("name", { message: result.error });
+        return;
+      }
+      toast.success("Workflow created, opening the editor", {
         id: "create-workflow-success",
       });
     },
@@ -67,18 +80,22 @@ function CreateWorkflowDialog(props: CreateWorkflowDialogProps) {
       }}
     >
       <DialogTrigger asChild>
-        <Button>{triggerText ?? "Create workflow"}</Button>
+        <Button>
+          <PlusIcon strokeWidth={1.5} />
+          {triggerText ?? "Create workflow"}
+        </Button>
       </DialogTrigger>
       <DialogContent className="px-0">
         <CustomDialogHeader
-          icon={Layers2Icon}
+          icon={WorkflowIcon}
+          tone="purple"
           title="Create workflow"
-          subtitle="Start building your workflow"
+          subtitle="Name it, then build the steps in the editor"
         />
-        <div className="p-6">
+        <div className="px-6 pt-1">
           <Form {...form}>
             <form
-              className="space-y-8 w-full"
+              className="w-full space-y-5"
               onSubmit={form.handleSubmit(onSubmit)}
             >
               <FormField
@@ -86,16 +103,18 @@ function CreateWorkflowDialog(props: CreateWorkflowDialogProps) {
                 name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="flex gap-1 items-center">
-                      Name
-                      <p className="text-sm text-primary">(required)</p>
-                    </FormLabel>
+                    <FormLabel>Name</FormLabel>
                     <FormControl>
-                      <Input {...field} />
+                      <Input
+                        placeholder="e.g. Daily price check"
+                        autoFocus
+                        {...field}
+                      />
                     </FormControl>
                     <FormDescription>
                       Choose a descriptive and unique name
                     </FormDescription>
+                    <FormMessage />
                   </FormItem>
                 )}
               />
@@ -104,28 +123,38 @@ function CreateWorkflowDialog(props: CreateWorkflowDialogProps) {
                 name="description"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="flex gap-1 items-center">
+                    <FormLabel className="flex items-center gap-1">
                       Description
-                      <p className="text-sm text-muted-foreground">
+                      <span className="font-normal text-muted-foreground">
                         (optional)
-                      </p>
+                      </span>
                     </FormLabel>
                     <FormControl>
-                      <Textarea className="resize-none" {...field} />
+                      <Textarea
+                        className="resize-none"
+                        rows={3}
+                        placeholder="What it scrapes and where the results go"
+                        {...field}
+                      />
                     </FormControl>
                     <FormDescription>
-                      Provide a broef description of what your workflow does.
-                      <br />
-                      This is optional but can help you remeber the
-                      workflow&apos;s purpose.
+                      A short note on what this workflow does
                     </FormDescription>
+                    <FormMessage />
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full" disabled={isPending}>
-                {!isPending && "Proceed"}
-                {isPending && <Loader2 className="animate-spin" />}
-              </Button>
+              <DialogActions>
+                <DialogClose asChild>
+                  <Button type="button" variant="outline" disabled={isPending}>
+                    Cancel
+                  </Button>
+                </DialogClose>
+                <Button type="submit" disabled={isPending}>
+                  {isPending && <Loader2 className="animate-spin" />}
+                  {isPending ? "Creating" : "Create and open editor"}
+                </Button>
+              </DialogActions>
             </form>
           </Form>
         </div>

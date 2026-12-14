@@ -1,6 +1,10 @@
 import { ExecutionEnvironment } from "@/types/executor";
 import { WaitDelayTask } from "../task/WaitDelay";
 
+// Keeps a run (and its browser) from staying open indefinitely and stays
+// within serverless function time limits.
+const MAX_DELAY_SECONDS = 300;
+
 export async function WaitDelayExecutor(
   environment: ExecutionEnvironment<typeof WaitDelayTask>
 ): Promise<boolean> {
@@ -14,6 +18,13 @@ export async function WaitDelayExecutor(
     const numericSeconds = Number(seconds);
     if (isNaN(numericSeconds) || numericSeconds < 0) {
       environment.log.error("Seconds must be a valid non-negative number");
+      return false;
+    }
+
+    if (numericSeconds > MAX_DELAY_SECONDS) {
+      environment.log.error(
+        `Delay of ${numericSeconds}s is too long (max ${MAX_DELAY_SECONDS}s)`
+      );
       return false;
     }
 

@@ -1,33 +1,47 @@
+"use client";
 import { GetAvailableCredits } from "@/actions/billing/getAvailableCredits";
 import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
-import { CoinsIcon, Loader2Icon } from "lucide-react";
+import { CoinsIcon } from "lucide-react";
 import Link from "next/link";
 import React from "react";
 import ReactCountUpWrapper from "./ReactCountUpWrapper";
-import { buttonVariants } from "./ui/button";
+import { Skeleton } from "./ui/skeleton";
 
 function UserAvailableCreditsBadge() {
   const query = useQuery({
     queryKey: ["user-available-credits"],
     queryFn: () => GetAvailableCredits(),
-    // refetchInterval: 120 * 1000, // 60 seconds TODO
   });
   return (
     <Link
       href="/billing"
       className={cn(
-        "w-full space-x-2 items-center",
-        buttonVariants({ variant: "outline" })
+        "flex h-9 w-full items-center justify-between rounded-lg border bg-card px-3 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
       )}
     >
-      <CoinsIcon size={20} className="text-primary" />
-      <span className=" font-semibold capitalize">
-        {query.isLoading && <Loader2Icon className="w-4 h-4 animate-spin" />}
-        {!query.isLoading && query.data && (
-          <ReactCountUpWrapper value={query.data} />
+      <span className="flex items-center gap-2">
+        <CoinsIcon
+          size={16}
+          strokeWidth={1.5}
+          className="text-amber-600 dark:text-amber-400"
+        />
+        Credits
+      </span>
+      {/* Fixed line box and min width so the loading skeleton and the number
+          take the same space: no jump when the balance arrives */}
+      <span className="flex h-5 min-w-10 items-center justify-end font-mono text-[13px] tabular-nums text-foreground">
+        {query.isLoading && (
+          <Skeleton aria-label="Loading credits" className="h-4 w-10" />
         )}
-        {!query.isLoading && query.data === undefined && "-"}
+        {!query.isLoading && typeof query.data === "number" && (
+          // Shown as-is on first load (no count-up from 0); later changes animate
+          <ReactCountUpWrapper
+            value={Math.max(query.data, 0)}
+            animateOnMount={false}
+          />
+        )}
+        {!query.isLoading && typeof query.data !== "number" && "-"}
       </span>
     </Link>
   );

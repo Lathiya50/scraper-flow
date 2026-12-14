@@ -1,5 +1,29 @@
-import { SignUp } from "@clerk/nextjs";
+import type { Metadata } from "next";
+import { FREE_CREDITS } from "@/lib/marketing/content";
+import { ClerkLoaded, ClerkLoading, SignUp } from "@clerk/nextjs";
+import AuthCardSkeleton from "../../_components/AuthCardSkeleton";
+
+export const metadata: Metadata = {
+  title: "Sign up",
+  description: `Create a free ScraperFlow account with ${FREE_CREDITS} credits and build your first visual web scraping workflow.`,
+  alternates: { canonical: "/sign-up" },
+  // Thin, script-rendered form pages: keep them out of search results
+  robots: { index: false, follow: true },
+};
 
 export default function Page() {
-  return <SignUp />;
+  return (
+    <>
+      <ClerkLoading>
+        {/* Sign-up card is a little taller than sign-in */}
+        <AuthCardSkeleton className="h-[520px]" />
+      </ClerkLoading>
+      <ClerkLoaded>
+        <SignUp />
+        <p className="mt-4 text-center font-mono text-xs tabular-nums text-muted-foreground">
+          {FREE_CREDITS} free credits · no card needed
+        </p>
+      </ClerkLoaded>
+    </>
+  );
 }

@@ -8,7 +8,7 @@ export const LaunchBrowserTask = {
   description: "Launch a browser instance and navigate to a website",
   category: TaskCategory.BROWSER,
   icon: (props: LucideProps) => (
-    <GlobeIcon className="stroke-pink-400" {...props} />
+    <GlobeIcon {...props} />
   ),
   isEntryPoint: true,
   credits: 5,

@@ -10,7 +10,11 @@ import { toast } from "sonner";
 function RunBtn({ workflowId }: { workflowId: string }) {
   const mutation = useMutation({
     mutationFn: RunWorkflow,
-    onSuccess: () => {
+    onSuccess: (data) => {
+      if (data?.error) {
+        toast.error(data.error, { id: workflowId });
+        return;
+      }
       toast.success("Workflow started successfully", { id: workflowId });
     },
     onError: (error) => {
@@ -21,14 +25,13 @@ function RunBtn({ workflowId }: { workflowId: string }) {
     <Button
       variant={"outline"}
       size={"sm"}
-      className="flex items-center gap-2"
       disabled={mutation.isPending}
       onClick={() => {
         toast.loading("Starting run...", { id: workflowId });
         mutation.mutate({ workflowId });
       }}
     >
-      <PlayIcon size={16} />
+      <PlayIcon strokeWidth={1.5} className="text-muted-foreground" />
       Run
     </Button>
   );

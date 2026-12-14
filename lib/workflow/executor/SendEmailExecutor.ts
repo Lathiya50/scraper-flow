@@ -1,6 +1,8 @@
 import { ExecutionEnvironment } from "@/types/executor";
 import { SendEmailTask } from "../task/SendEmail";
 import * as nodemailer from "nodemailer";
+import { isGuardActive, pickConnectAddress, resolvePublicHost } from "../urlGuard";
+import { parseEmailAttachments } from "./emailAttachments";
 
 export async function SendEmailExecutor(
   environment: ExecutionEnvironment<typeof SendEmailTask>
@@ -13,7 +15,6 @@ export async function SendEmailExecutor(
     const bodyType = environment.getInput("Body type") || "text";
     const attachments = environment.getInput("Attachments");
 
-    // Validate required fields
     if (!emailCredentials) {
       environment.log.error("Email credentials are required");
       return false;
@@ -32,7 +33,7 @@ export async function SendEmailExecutor(
     if (!body) {
       environment.log.error("Body is required");
       return false;
-    } // Parse email credentials (now properly formatted by credential system)
+    }
     let smtpConfig: any;
     try {
       smtpConfig = JSON.parse(emailCredentials);
@@ -43,7 +44,7 @@ export async function SendEmailExecutor(
       return false;
     }
 
-    const { host, port, user, pass, service } = smtpConfig;
+    const { host, port, user, pass } = smtpConfig;
 
     if (!host || !port || !user || !pass) {
       environment.log.error(
@@ -52,51 +53,70 @@ export async function SendEmailExecutor(
       return false;
     }
 
-    environment.log.info(`Sending email to: ${toEmail}`); // Create transporter
+    // The SMTP host comes from the user's credential: in production refuse
+    // private/local addresses, and connect to the exact address that was
+    // checked (nodemailer would otherwise resolve the name again, which a
+    // rebinding DNS server could answer with 127.0.0.1). The original name is
+    // kept for TLS SNI and certificate validation.
+    let connectHost: string = String(host);
+    let tlsServername: string | undefined;
+    if (isGuardActive()) {
+      const resolved = await resolvePublicHost(String(host));
+      if ("error" in resolved) {
+        environment.log.error(`SMTP host refused: ${resolved.error}`);
+        return false;
+      }
+      // Prefer IPv4: serverless hosts often cannot reach IPv6 addresses
+      connectHost = pickConnectAddress(resolved.addresses).address;
+      if (connectHost !== String(host).replace(/^\[|\]$/g, "")) {
+        tlsServername = String(host);
+      }
+    }
+
+    environment.log.info(`Sending email to: ${toEmail}`);
     const transporter = nodemailer.createTransport({
-      service: service,
+      // No `service`: nodemailer lets a well-known service's settings
+      // override `host`, which would bypass the pinned address.
+      host: connectHost,
+      ...(tlsServername
+        ? { servername: tlsServername, tls: { servername: tlsServername } }
+        : {}),
       port: parseInt(port),
-      secure: parseInt(port) === 465, // true for 465, false for other ports
+      // Attachment "path" comes from workflow input: never let it read files
+      // from the server's disk (e.g. /etc/passwd, .env)
+      disableFileAccess: true,
+      // ...nor fetch a URL from the server (internal addresses, cloud metadata)
+      disableUrlAccess: true,
+      secure: parseInt(port) === 465,
       auth: {
         user: user,
         pass: pass,
       },
     });
 
-    // Prepare email options
     const mailOptions: any = {
       from: user,
       to: toEmail,
       subject: subject,
     };
 
-    // Set email body based on type
     if (bodyType === "html") {
       mailOptions.html = body;
     } else {
       mailOptions.text = body;
     }
 
-    // Add attachments if provided
     if (attachments) {
-      try {
-        const attachmentList = JSON.parse(attachments);
-        if (Array.isArray(attachmentList)) {
-          mailOptions.attachments = attachmentList.map((attachment: any) => ({
-            filename: attachment.filename,
-            path: attachment.path,
-            contentType: attachment.contentType,
-          }));
-        }
-      } catch (e) {
-        environment.log.error(
-          "Invalid attachments format. Expected JSON array"
-        );
+      const parsed = parseEmailAttachments(attachments);
+      if ("error" in parsed) {
+        environment.log.error(parsed.error);
         return false;
+      }
+      if (parsed.attachments.length > 0) {
+        mailOptions.attachments = parsed.attachments;
       }
     }
 
-    // Send email
     const info = await transporter.sendMail(mailOptions);
 
     environment.setOutput(

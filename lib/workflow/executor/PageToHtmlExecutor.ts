@@ -7,7 +7,12 @@ export async function PageToHtmlExecutor(
   environment: ExecutionEnvironment<typeof PageToHtmlTask>
 ): Promise<boolean> {
   try {
-    const html = await environment.getPage()!.content();
+    const page = environment.getPage();
+    if (!page) {
+      environment.log.error("No page found");
+      return false;
+    }
+    const html = await page.content();
     environment.setOutput("Html", html);
     return true;
   } catch (e: any) {

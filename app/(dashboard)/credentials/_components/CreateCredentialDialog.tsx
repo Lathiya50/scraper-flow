@@ -1,10 +1,24 @@
 "use client";
 import React, { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Loader2, ShieldEllipsis, Mail, Key, Settings } from "lucide-react";
+import {
+  Loader2,
+  Mail,
+  Key,
+  Settings,
+  KeyRoundIcon,
+  PlusIcon,
+} from "lucide-react";
 import { useForm } from "react-hook-form";
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
-import CustomDialogHeader from "@/components/CustomDialogHeader";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import CustomDialogHeader, {
+  DialogActions,
+} from "@/components/CustomDialogHeader";
 import {
   Form,
   FormControl,
@@ -16,7 +30,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CreateCredential } from "@/actions/credentials/createCredential";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -33,14 +47,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 interface Props {
   triggerText?: string;
@@ -66,24 +73,34 @@ export default function CreateCredentialDialog(props: Props) {
       },
     },
   });
+  const resetForm = () => {
+    form.reset({
+      name: "",
+      description: "",
+      credentialData: {
+        type: CredentialType.SMTP_EMAIL,
+        data: {
+          email: "",
+          password: "",
+        },
+      },
+    });
+    setSelectedType(CredentialType.SMTP_EMAIL);
+  };
+  const queryClient = useQueryClient();
   const { mutate, isPending } = useMutation({
     mutationFn: CreateCredential,
-    onSuccess: () => {
-      toast.success("Credential created successfully", {
+    onSuccess: (result) => {
+      if (result?.error) {
+        toast.error(result.error, { id: "create-credential" });
+        form.setError("name", { message: result.error });
+        return;
+      }
+      queryClient.invalidateQueries({ queryKey: ["credentials-for-user"] });
+      toast.success("Credential saved", {
         id: "create-credential",
       });
-      form.reset({
-        name: "",
-        description: "",
-        credentialData: {
-          type: CredentialType.SMTP_EMAIL,
-          data: {
-            email: "",
-            password: "",
-          },
-        },
-      });
-      setSelectedType(CredentialType.SMTP_EMAIL);
+      resetForm();
       setOpen(false);
     },
     onError: (error: any) => {
@@ -106,7 +123,6 @@ export default function CreateCredentialDialog(props: Props) {
     setSelectedType(type);
     form.setValue("credentialData.type", type);
 
-    // Reset the data with appropriate default values based on type
     switch (type) {
       case CredentialType.SMTP_EMAIL:
         form.setValue("credentialData.data", {
@@ -132,21 +148,24 @@ export default function CreateCredentialDialog(props: Props) {
   const credentialTypes = [
     {
       value: CredentialType.SMTP_EMAIL,
-      label: "Gmail Account",
-      description: "Connect your Gmail account for sending emails (Gmail only)",
+      label: "Gmail account",
+      description: "Send email from a Gmail address",
       icon: Mail,
+      iconClassName: "text-red-600 dark:text-red-400",
     },
     {
       value: CredentialType.API_KEY,
-      label: "API Key",
-      description: "API authentication credentials",
+      label: "API key",
+      description: "Key and secret for an API",
       icon: Key,
+      iconClassName: "text-purple-600 dark:text-purple-400",
     },
     {
       value: CredentialType.CUSTOM,
       label: "Custom",
-      description: "Custom credential format",
+      description: "Any other secret value",
       icon: Settings,
+      iconClassName: "text-amber-600 dark:text-amber-400",
     },
   ];
 
@@ -155,55 +174,23 @@ export default function CreateCredentialDialog(props: Props) {
       case CredentialType.SMTP_EMAIL:
         return (
           <div className="space-y-4">
-            {" "}
-            <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-              <p className="text-sm text-red-800">
-                <strong>Gmail Only:</strong> Currently only Gmail email accounts
-                are supported for SMTP configuration. Please use a Gmail address
-                (@gmail.com or @googlemail.com) to send emails.
-              </p>
-            </div>
-            {/* <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
-              <p className="text-sm text-blue-800">
-                <strong>Setup Instructions:</strong>
-                <br />
-                1. Use your Gmail address (@gmail.com)
-                <br />
-                2. Enable 2-Factor Authentication in your Google Account
-                <br />
-                3. Generate an App Password (not your regular Gmail password)
-                <br />
-                4. Use the App Password in the password field below
-              </p>
-            </div> */}
+            <p className="rounded-lg border bg-secondary px-4 py-3 text-sm text-muted-foreground">
+              Only Gmail accounts are supported for sending email for now. Use
+              an address ending in @gmail.com or @googlemail.com
+            </p>
             <FormField
               control={form.control}
               name="credentialData.data.email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Gmail Address *</FormLabel>
+                  <FormLabel>Gmail address</FormLabel>
                   <FormControl>
                     <Input
                       type="email"
                       placeholder="your-email@gmail.com"
                       {...field}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        field.onChange(value); // Show warning if not a Gmail address
-                        if (
-                          value &&
-                          !value.toLowerCase().includes("@gmail.com") &&
-                          !value.toLowerCase().includes("@googlemail.com")
-                        ) {
-                          // This will be handled by form validation
-                        }
-                      }}
                     />
-                  </FormControl>{" "}
-                  <FormDescription>
-                    Only Gmail addresses (@gmail.com or @googlemail.com) are
-                    supported
-                  </FormDescription>
+                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
@@ -213,21 +200,21 @@ export default function CreateCredentialDialog(props: Props) {
               name="credentialData.data.password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Gmail App Password *</FormLabel>
+                  <FormLabel>Gmail app password</FormLabel>
                   <FormControl>
                     <Input
                       type="password"
-                      placeholder="Enter your Gmail App Password (16 characters)"
+                      placeholder="16-character app password"
                       {...field}
                     />
                   </FormControl>
                   <FormDescription>
-                    Use a Gmail App Password, not your regular password.
+                    Use a Gmail app password, not your regular password.{" "}
                     <a
                       href="https://support.google.com/accounts/answer/185833"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-blue-600 hover:underline ml-1"
+                      className="rounded-sm text-foreground underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       Learn how to create one
                     </a>
@@ -247,7 +234,7 @@ export default function CreateCredentialDialog(props: Props) {
               name="credentialData.data.apiKey"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>API Key *</FormLabel>
+                  <FormLabel>API key</FormLabel>
                   <FormControl>
                     <Input
                       type="password"
@@ -264,11 +251,16 @@ export default function CreateCredentialDialog(props: Props) {
               name="credentialData.data.apiSecret"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>API Secret</FormLabel>
+                  <FormLabel className="flex items-center gap-1">
+                    API secret
+                    <span className="font-normal text-muted-foreground">
+                      (optional)
+                    </span>
+                  </FormLabel>
                   <FormControl>
                     <Input
                       type="password"
-                      placeholder="Your API secret (optional)"
+                      placeholder="Your API secret"
                       {...field}
                     />
                   </FormControl>
@@ -281,9 +273,18 @@ export default function CreateCredentialDialog(props: Props) {
               name="credentialData.data.baseUrl"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Base URL</FormLabel>
+                  <FormLabel className="flex items-center gap-1">
+                    Base URL
+                    <span className="font-normal text-muted-foreground">
+                      (optional)
+                    </span>
+                  </FormLabel>
                   <FormControl>
-                    <Input placeholder="https://api.example.com" {...field} />
+                    <Input
+                      placeholder="https://api.example.com"
+                      className="font-mono"
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -299,17 +300,16 @@ export default function CreateCredentialDialog(props: Props) {
             name="credentialData.data.value"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Credential Value *</FormLabel>
+                <FormLabel>Credential value</FormLabel>
                 <FormControl>
                   <Textarea
-                    placeholder="Enter your custom credential data (JSON format recommended)"
-                    className="resize-none min-h-[100px]"
+                    placeholder="Secret value, JSON recommended for structured data"
+                    className="min-h-[100px] resize-none font-mono"
                     {...field}
                   />
                 </FormControl>
                 <FormDescription>
-                  Enter custom credential data. For complex structures, use JSON
-                  format.
+                  For structured data, use JSON
                 </FormDescription>
                 <FormMessage />
               </FormItem>
@@ -323,26 +323,40 @@ export default function CreateCredentialDialog(props: Props) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // Don't keep typed secrets around after Cancel / close
+        if (!next) resetForm();
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
-        <Button>{triggerText ?? "Create"}</Button>
+        <Button>
+          <PlusIcon strokeWidth={1.5} />
+          {triggerText ?? "Create"}
+        </Button>
       </DialogTrigger>
-      <DialogContent className="px-0 max-w-2xl max-h-[90vh] overflow-y-auto">
-        <CustomDialogHeader icon={ShieldEllipsis} title="Create Credential" />
-        <div className="p-6">
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto px-0 pb-0">
+        <CustomDialogHeader
+          icon={KeyRoundIcon}
+          tone="amber"
+          title="Add credential"
+          subtitle="Save an account or key for your workflows to use"
+        />
+        <div className="px-6 pt-1">
           <Form {...form}>
             <form
               className="space-y-6 w-full"
               onSubmit={form.handleSubmit(onSubmit)}
             >
-              {/* Basic Information */}
               <div className="space-y-4">
                 <FormField
                   control={form.control}
                   name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Credential Name *</FormLabel>{" "}
+                      <FormLabel>Name</FormLabel>
                       <FormControl>
                         <Input placeholder="My Gmail Credentials" {...field} />
                       </FormControl>
@@ -358,9 +372,14 @@ export default function CreateCredentialDialog(props: Props) {
                   name="description"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Description</FormLabel>
+                      <FormLabel className="flex items-center gap-1">
+                        Description
+                        <span className="font-normal text-muted-foreground">
+                          (optional)
+                        </span>
+                      </FormLabel>
                       <FormControl>
-                        <Input placeholder="Optional description" {...field} />
+                        <Input placeholder="What this credential is for" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -368,67 +387,67 @@ export default function CreateCredentialDialog(props: Props) {
                 />
               </div>
 
-              {/* Credential Type Selection */}
-              <div className="space-y-4">
-                <div>
-                  <FormLabel className="text-base font-medium">
-                    Credential Type
-                  </FormLabel>
-                  <FormDescription>
-                    Choose the type of credential you want to create
-                  </FormDescription>
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium" id="credential-type-label">
+                    Type
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    Choose what kind of credential to save
+                  </p>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div
+                  role="radiogroup"
+                  aria-labelledby="credential-type-label"
+                  className="grid gap-2 sm:grid-cols-3"
+                >
                   {credentialTypes.map((type) => {
                     const Icon = type.icon;
+                    const selected = selectedType === type.value;
                     return (
-                      <Card
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
                         key={type.value}
-                        className={`cursor-pointer border-2 transition-colors ${
-                          selectedType === type.value
-                            ? "border-primary bg-primary/5"
-                            : "border-muted hover:border-primary/50"
-                        }`}
+                        className={cn(
+                          "flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors duration-150 ease-out hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background",
+                          selected && "border-primary bg-primary/5 hover:bg-primary/5"
+                        )}
                         onClick={() => handleTypeChange(type.value)}
                       >
-                        <CardHeader className="pb-2">
-                          <CardTitle className="flex items-center gap-2 text-sm">
-                            <Icon className="h-4 w-4" />
-                            {type.label}
-                          </CardTitle>
-                        </CardHeader>
-                        <CardContent className="pt-0">
-                          <CardDescription className="text-xs">
-                            {type.description}
-                          </CardDescription>
-                        </CardContent>
-                      </Card>
+                        <span className="flex items-center gap-2 text-sm font-medium">
+                          <Icon
+                            size={16}
+                            strokeWidth={1.5}
+                            className={type.iconClassName}
+                          />
+                          {type.label}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {type.description}
+                        </span>
+                      </button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Type-specific Fields */}
-              <div className="space-y-4">
-                <div>
-                  <FormLabel className="text-base font-medium">
-                    {
-                      credentialTypes.find((t) => t.value === selectedType)
-                        ?.label
-                    }{" "}
-                    Details
-                  </FormLabel>
-                  <FormDescription>
-                    Enter the specific details for this credential type
-                  </FormDescription>
-                </div>
+              <div className="space-y-4 border-t pt-6">
                 {renderTypeSpecificFields()}
               </div>
 
-              <Button type="submit" className="w-full" disabled={isPending}>
-                {!isPending && "Create Credential"}
-                {isPending && <Loader2 className="animate-spin" />}
-              </Button>
+              <DialogActions className="sticky bottom-0 z-10 bg-card pb-6">
+                <DialogClose asChild>
+                  <Button type="button" variant="outline" disabled={isPending}>
+                    Cancel
+                  </Button>
+                </DialogClose>
+                <Button type="submit" disabled={isPending}>
+                  {isPending && <Loader2 className="animate-spin" />}
+                  {isPending ? "Saving" : "Save credential"}
+                </Button>
+              </DialogActions>
             </form>
           </Form>
         </div>

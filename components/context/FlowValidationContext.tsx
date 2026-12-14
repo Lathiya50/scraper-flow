@@ -1,5 +1,12 @@
 import { AppNodeMissingInputs } from "@/types/appNode";
-import { createContext, Dispatch, SetStateAction, useState } from "react";
+import {
+  createContext,
+  Dispatch,
+  SetStateAction,
+  useCallback,
+  useMemo,
+  useState,
+} from "react";
 
 type FlowValidationContextType = {
   invalidInputs: AppNodeMissingInputs[];
@@ -19,14 +26,21 @@ export function FlowValidationContextProvider({
     []
   );
 
-  const clearErrors = () => {
-    setInvalidInputs([]);
-  };
+  // Keep the previous (empty) array when there is nothing to clear, so
+  // consumers don't re-render for a no-op
+  const clearErrors = useCallback(() => {
+    setInvalidInputs((prev) => (prev.length === 0 ? prev : []));
+  }, []);
+
+  // A stable value: every node reads this context, so a new object on each
+  // provider render would re-render the whole canvas
+  const value = useMemo(
+    () => ({ invalidInputs, setInvalidInputs, clearErrors }),
+    [invalidInputs, clearErrors]
+  );
 
   return (
-    <FlowValidationContext.Provider
-      value={{ invalidInputs, setInvalidInputs, clearErrors }}
-    >
+    <FlowValidationContext.Provider value={value}>
       {children}
     </FlowValidationContext.Provider>
   );

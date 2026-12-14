@@ -23,7 +23,6 @@ export const GetCreditUsageInPeriod = async (period: Period) => {
   const dateRange = PeriodToDateRange(period);
   const dateFormat = "yyyy-MM-dd";
 
-  // Initialize the stats object for the date range
   const stats: Stats = eachDayOfInterval({
     start: dateRange.startDate,
     end: dateRange.endDate,
@@ -40,7 +39,7 @@ export const GetCreditUsageInPeriod = async (period: Period) => {
   // Process data in batches to prevent exceeding Prisma's response size limit
   let processedAll = false;
   let skip = 0;
-  const batchSize = 1000; // Adjust based on your data size
+  const batchSize = 1000;
 
   while (!processedAll) {
     const executionsPhases = await prisma.executionPhase.findMany({
@@ -48,7 +47,7 @@ export const GetCreditUsageInPeriod = async (period: Period) => {
         userId,
         startedAt: {
           gte: dateRange.startDate,
-          lt: dateRange.endDate,
+          lte: dateRange.endDate,
         },
         status: {
           in: [COMPLETED, FAILED],
@@ -61,17 +60,14 @@ export const GetCreditUsageInPeriod = async (period: Period) => {
       },
       skip: skip,
       take: batchSize,
-      orderBy: {
-        startedAt: "asc",
-      },
+      // id tiebreaker keeps skip/take pagination stable when startedAt ties
+      orderBy: [{ startedAt: "asc" }, { id: "asc" }],
     });
 
-    // If we got fewer records than the batch size, we've processed everything
     if (executionsPhases.length < batchSize) {
       processedAll = true;
     }
 
-    // Process this batch
     executionsPhases.forEach((phase) => {
       const date = format(phase.startedAt!, dateFormat);
       if (phase.status === COMPLETED) {
@@ -81,7 +77,6 @@ export const GetCreditUsageInPeriod = async (period: Period) => {
       }
     });
 
-    // Move to the next batch
     skip += batchSize;
   }
 

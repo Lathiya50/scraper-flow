@@ -1,6 +1,7 @@
 "use server";
 
 import prisma from "@/lib/prisma";
+import { parseWorkflowSchedule } from "@/lib/cron/scheduleParser";
 import { FlowToExecutionPlan } from "@/lib/workflow/executionPlan";
 import { CalculateWorkflowCost } from "@/lib/workflow/helpers";
 import { WorkflowStatus } from "@/types/workflow";
@@ -49,6 +50,11 @@ export async function PublishWorkflow({
     );
   }
   const creditsCost = CalculateWorkflowCost(flow.nodes);
+  // nextRunAt may be stale from before an unpublish: without recomputing it,
+  // the scheduler would run the workflow immediately on publish.
+  const nextRunAt = workflow.cron
+    ? parseWorkflowSchedule(workflow.cron).nextRunDate
+    : null;
   await prisma.workflow.update({
     where: {
       id,
@@ -59,7 +65,9 @@ export async function PublishWorkflow({
       executionPlan: JSON.stringify(result.executionPlan),
       creditsCost,
       status: WorkflowStatus.PUBLISHED,
+      nextRunAt,
     },
   });
-  revalidatePath(`/workflows/${id}`);
+  revalidatePath(`/workflow/editor/${id}`);
+  revalidatePath("/workflows");
 }

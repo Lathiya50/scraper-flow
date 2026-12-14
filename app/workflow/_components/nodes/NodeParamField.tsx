@@ -11,6 +11,7 @@ import NumberParam from "./param/NumberParam";
 import BooleanParam from "./param/BooleanParam";
 import TextareaParam from "./param/TextareaParam";
 import JsonParam from "./param/JsonParam";
+import { useFlowReadOnly } from "@/components/context/FlowReadOnlyContext";
 
 interface Props {
   param: TaskParam;
@@ -18,21 +19,25 @@ interface Props {
   disabled: boolean;
 }
 
-function NodeParamField({ param, nodeId, disabled }: Props) {
+function NodeParamField({ param, nodeId, disabled: connected }: Props) {
   const { updateNodeData, getNode } = useReactFlow();
+  const readOnly = useFlowReadOnly();
+  // Connected inputs take their value from the edge; published workflows are
+  // read-only
+  const disabled = connected || readOnly;
   const node = getNode(nodeId) as AppNode;
   const value = node?.data?.inputs?.[param.name];
   const updateNodeParamValue = useCallback(
     (newValue: string) => {
-      updateNodeData(nodeId, {
-        ...node.data,
+      // Read the latest node data so two quick edits do not overwrite each other
+      updateNodeData(nodeId, (current) => ({
         inputs: {
-          ...node.data.inputs,
+          ...(current.data as AppNode["data"]).inputs,
           [param.name]: newValue,
         },
-      });
+      }));
     },
-    [nodeId, updateNodeData, param.name, node.data]
+    [nodeId, updateNodeData, param.name]
   );
   switch (param.type) {
     case TaskParamType.STRING:

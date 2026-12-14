@@ -17,6 +17,9 @@
     "check-env": "node scripts/check-env.mjs",
     "screenshots": "node --env-file=.env scripts/capture-screenshots.mjs"
   },
+  "engines": {
+    "node": "24.x"
+  },
   "dependencies": {
     "@clerk/nextjs": "^6.9.9",
     "@hookform/resolvers": "^3.10.0",

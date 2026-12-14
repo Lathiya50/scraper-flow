@@ -7,7 +7,7 @@ import { auth } from "@clerk/nextjs/server";
 import { timingSafeEqual } from "crypto";
 
 // Waits for the triggered executions; Vercel caps this per plan
-export const maxDuration = 300;
+export const maxDuration = 60; // Vercel Hobby plan maximum; raise to 300 on Pro
 
 function isValidSecret(secret: string): boolean {
   const expected = process.env.API_SECRET;

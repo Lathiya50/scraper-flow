@@ -10,7 +10,7 @@ import {
 import { timingSafeEqual } from "crypto";
 
 // Awaits the whole workflow run; Vercel caps this per plan
-export const maxDuration = 300;
+export const maxDuration = 60; // Vercel Hobby plan maximum; raise to 300 on Pro
 
 function isValidSecret(secret: string): boolean {
   const API_SECRET = process.env.API_SECRET;

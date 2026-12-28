@@ -131,8 +131,7 @@ components:
 **Mode per surface:**
 - Home, Workflows, Credentials, Billing, Run details: Operate.
 - Workflow editor: Operate (the canvas is the workspace).
-- Sign-in / sign-up: the Clerk card on the editor canvas (dot grid plus real workflow nodes around it, desktop only), with a Home link and theme toggle in the header. Chosen in design-shotgun round auth-page-5k7c (2026-12-14).
-- Public landing page (`/`): the "live run hero": the example workflow (Launch browser to Deliver via webhook) as real canvas nodes on the dot grid, running Queued → Running → Done with credits ticking up, followed by a four-step stepper, a filterable task list, use-case cards with task chips, a per-step cost chart with credit packs, and the FAQ accordion; shares its header and footer with /about, /contact, /privacy and /terms. Chosen in design-shotgun round landing-b014 (2026-12-14).
+- Sign-in / sign-up: the Clerk card on the editor canvas (dot grid plus real workflow nodes around it, desktop only), with a theme toggle in the header. Chosen in design-shotgun round auth-page-5k7c (2026-12-14).
 - README screenshots: the product itself, framed, no marketing layer.
 **Reference sites:** none (no research; built from the shipped UI).
 **Memorable thing:** "Calm, precise control." Every decision below serves it.
@@ -216,7 +215,6 @@ Geist and Geist Mono, loaded from the `geist` npm package (v1.10.0, SIL Open Fon
 - **Duration:** 100-150ms for press and hover, 150-250ms for controls and popovers, 250-300ms for dialogs, sheets and toasts. Nothing longer.
 - **Reduced motion:** respect `prefers-reduced-motion` by dropping transitions; state changes still show instantly.
 - **The one authored moment:** during a live run, each node on the canvas changes border and badge (Queued → Running → Done or Failed) as the run reaches it, and the top bar shows "Running N of M". Nothing else on the canvas animates.
-- **Landing page exception (`/` only):** one calm live-run loop in the hero (nodes go Queued → Running → Done in turn, edges draw, the credit counter ticks up, about 11s per cycle), plus scroll reveals (fade and rise, about 500ms) and bar growth in the cost chart and packs (about 600ms). The longer durations apply only here. All of it is off under `prefers-reduced-motion`, where the hero shows its finished Done state and everything else is static. No other page gets ambient or scroll motion.
 
 ## Decisions Log
 
@@ -226,3 +224,4 @@ Geist and Geist Mono, loaded from the `geist` npm package (v1.10.0, SIL Open Fon
 | 2026-12-13 | Task colours: "Original colours" option, mapped in `lib/workflow/task/colors.ts` | User preferred the pre-redesign task hues over tinted categories |
 | 2026-12-14 | Initial DESIGN.md created; memorable thing "calm, precise control"; three rules adopted: mono for all data, colour means only act/succeeded or step type, no shadows on in-page surfaces | Created by /design-consultation from the shipped UI and design knowledge (no research, outside voices skipped) |
 | 2026-12-14 | Landing page: V1 "live run hero" from design-shotgun round landing-b014; motion rule amended for the landing hero loop, scroll reveals and bar growth (off under reduced motion) | User's choice from the landing design board |
+| 2026-12-28 | Landing page and its public subpages removed; `/` redirects to `/home`; the landing motion exception no longer applies | User's request: keep only the app |

@@ -9,8 +9,8 @@ const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
 ];
 
-// public/landing and public/icons file names carry no content hash, so they
-// get a day of caching plus a week of background revalidation, not immutable.
+// public/icons file names carry no content hash, so they get a
+// day of caching plus a week of background revalidation, not immutable.
 const staticAssetCache = [
   { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" },
 ];
@@ -23,15 +23,21 @@ const nextConfig = {
     minimumCacheTTL: 86400,
   },
   async redirects() {
-    // The landing page used to live at /landing; it is "/" now. Permanent
-    // (308) so old links and bookmarks keep working and search engines move on.
-    return [{ source: "/landing", destination: "/", permanent: true }];
+    // No public home page: "/" opens the dashboard, and the middleware sends
+    // signed-out visitors on to /sign-in.
+    return [
+      { source: "/", destination: "/home", permanent: false },
+      // Public pages that no longer exist: keep old links and bookmarks working
+      ...["/landing", "/about", "/contact", "/privacy", "/terms"].map((source) => ({
+        source,
+        destination: "/",
+        permanent: false,
+      })),
+    ];
   },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
-      // :path+ (not *) so the /landing redirect itself is not cached
-      { source: "/landing/:path+", headers: staticAssetCache },
       { source: "/icons/:path+", headers: staticAssetCache },
     ];
   },

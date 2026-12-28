@@ -20,7 +20,7 @@ export function LocalCronRunner() {
   const backoffRef = useRef<NodeJS.Timeout | null>(null);
 
   // The cron route accepts a session in development, so only poll when signed
-  // in (signed-out pages such as the landing page would just get 401s)
+  // in (signed-out pages would just get 401s)
   const { isSignedIn } = useAuth();
 
   useEffect(() => {

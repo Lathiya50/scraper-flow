@@ -2,8 +2,8 @@ import { ClerkProvider } from "@clerk/nextjs";
 
 // Clerk's client JS (about 300 KB) only loads under this provider, so it wraps
 // the layouts that use Clerk components or hooks (auth pages, dashboard,
-// workflow editor) instead of the root layout: the public landing page never
-// downloads it. clerkMiddleware and server-side auth() don't need it.
+// workflow editor) instead of the root layout. clerkMiddleware and
+// server-side auth() don't need it.
 export function ClerkShell({ children }: { children: React.ReactNode }) {
   return (
     <ClerkProvider
@@ -14,7 +14,7 @@ export function ClerkShell({ children }: { children: React.ReactNode }) {
       signInFallbackRedirectUrl="/home"
       // /setup gives new users their free credits
       signUpForceRedirectUrl="/setup"
-      afterSignOutUrl={"/"}
+      afterSignOutUrl="/sign-in"
       appearance={{
         // Colours come from the app's CSS variables (app/globals.css), so the
         // Clerk UI flips with next-themes' light/dark class on <html> by itself

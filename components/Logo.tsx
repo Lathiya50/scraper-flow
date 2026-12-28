@@ -6,7 +6,7 @@ import React from "react";
 interface LogoProps {
   fontSize?: string;
   iconSize?: number;
-  // Inside the app the logo goes to the dashboard home; the auth pages pass "/"
+  // Inside the app the logo goes to the dashboard home; the auth pages pass "/sign-in"
   href?: string;
 }
 const Logo = ({

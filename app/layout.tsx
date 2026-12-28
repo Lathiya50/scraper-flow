@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { META_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/marketing/content";
+import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/site";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import "./globals.css";
@@ -9,16 +9,15 @@ import { Toaster } from "sonner";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
-  description: META_DESCRIPTION,
+  description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
     title: SITE_NAME,
-    description: META_DESCRIPTION,
+    description: SITE_DESCRIPTION,
     locale: "en_US",
   },
-  twitter: { card: "summary_large_image", title: SITE_NAME, description: META_DESCRIPTION },
 };
 
 export const viewport: Viewport = {
@@ -35,16 +34,12 @@ export default function RootLayout({
 }>) {
   return (
     // No ClerkProvider here: it lives in the layouts that use Clerk
-    // (components/providers/ClerkShell.tsx), so the landing page ships no Clerk JS
+    // (components/providers/ClerkShell.tsx)
     <html
       lang="en"
       className={`${GeistSans.variable} ${GeistMono.variable}`}
       suppressHydrationWarning
     >
-      <head>
-        {/* The Metadata API has no field for this; robots.txt also lists the sitemap */}
-        <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
-      </head>
       <body className="font-sans antialiased">
         <AppProviders>{children}</AppProviders>
         <Toaster richColors />

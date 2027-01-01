@@ -1,5 +1,6 @@
 import { ExecutionEnvironment } from "@/types/executor";
 import { DataTransformTask } from "../task/DataTransform";
+import { getSizeError, MAX_TEXT_LENGTH, runWithTimeLimit } from "./limits";
 
 export async function DataTransformExecutor(
   environment: ExecutionEnvironment<typeof DataTransformTask>
@@ -10,6 +11,12 @@ export async function DataTransformExecutor(
 
     if (!inputText || !operation) {
       environment.log.error("Input data and transform type are required");
+      return false;
+    }
+
+    const sizeError = getSizeError("Input data", inputText, MAX_TEXT_LENGTH);
+    if (sizeError) {
+      environment.log.error(sizeError);
       return false;
     }
 
@@ -35,22 +42,47 @@ export async function DataTransformExecutor(
           return false;
         }
         // Plain text, not a regex: "." or "(" must match literally
-        result = result.split(findText).join(replaceWith || "");
+        const parts = runWithTimeLimit(() => inputText.split(findText));
+        const replacement = replaceWith || "";
+        // A short text replaced by a long one could fill the memory
+        if (
+          inputText.length +
+            (parts.length - 1) * (replacement.length - findText.length) >
+          MAX_TEXT_LENGTH
+        ) {
+          environment.log.error("The text would be too large after replacing");
+          return false;
+        }
+        result = parts.join(replacement);
         break;
       case "extract_numbers":
-        // Keep decimals whole: "19.99" is one number, not "19, 99"
-        const numbers = result.match(/\d+(?:\.\d+)?/g);
+        // Keep "19.99" and "1,299.50" whole. Thousands separators are dropped,
+        // so the result can be compared as a number and split at ", "
+        const numbers = runWithTimeLimit(() =>
+          inputText
+            .match(/\d{1,3}(?:,\d{3})+(?!\d)(?:\.\d+)?|\d+(?:\.\d+)?/g)
+            ?.map((number) => number.replace(/,/g, ""))
+        );
         result = numbers ? numbers.join(", ") : "";
         break;
       case "extract_emails":
-        const emails = result.match(
-          /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g
+        // Bounded lengths, and no start in the middle of a word: otherwise a
+        // long text without "@" takes minutes
+        const emails = runWithTimeLimit(() =>
+          inputText.match(
+            /(?<![a-zA-Z0-9._%+-])[a-zA-Z0-9._%+-]{1,64}@[a-zA-Z0-9.-]{1,255}\.[a-zA-Z]{2,}/g
+          )
         );
         result = emails ? emails.join(", ") : "";
         break;
       case "extract_urls":
-        const urls = result.match(
-          /https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*)/g
+        const urls = runWithTimeLimit(() =>
+          inputText
+            .match(
+              /https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*)/g
+            )
+            // Punctuation that ends the sentence is not part of the address
+            ?.map((url) => url.replace(/(?<![.,?!])[.,?!]+$/, ""))
         );
         result = urls ? urls.join(", ") : "";
         break;
@@ -67,12 +99,16 @@ export async function DataTransformExecutor(
         result = Buffer.from(result, "utf8").toString("base64");
         break;
       case "base64_decode":
-        try {
-          result = Buffer.from(result, "base64").toString("utf8");
-        } catch (e) {
+        // Buffer.from skips invalid characters instead of failing
+        const base64 = inputText.replace(/\s+/g, "");
+        if (
+          !/^[A-Za-z0-9+/_-]+={0,2}$/.test(base64) ||
+          base64.replace(/=+$/, "").length % 4 === 1
+        ) {
           environment.log.error("Invalid base64 string for decoding");
           return false;
         }
+        result = Buffer.from(base64, "base64").toString("utf8");
         break;
       default:
         environment.log.error(`Unknown operation: ${operation}`);

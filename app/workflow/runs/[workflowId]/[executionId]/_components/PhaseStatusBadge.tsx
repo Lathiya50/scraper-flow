@@ -33,11 +33,13 @@ function PhaseStatusBadge({
   }
   switch (status) {
     case ExecutionPhaseStatus.PENDING:
+    case ExecutionPhaseStatus.CREATED:
       return (
         <CircleDashedIcon
           size={16}
           strokeWidth={1.5}
           className="text-muted-foreground"
+          aria-label="Waiting"
         />
       );
     case ExecutionPhaseStatus.RUNNING:
@@ -46,15 +48,26 @@ function PhaseStatusBadge({
           size={16}
           strokeWidth={1.5}
           className="animate-spin text-primary"
+          aria-label="Running"
         />
       );
     case ExecutionPhaseStatus.FAILED:
       return (
-        <CircleXIcon size={16} strokeWidth={1.5} className="text-destructive" />
+        <CircleXIcon
+          size={16}
+          strokeWidth={1.5}
+          className="text-destructive"
+          aria-label="Failed"
+        />
       );
     case ExecutionPhaseStatus.COMPLETED:
       return (
-        <CircleCheckIcon size={16} strokeWidth={1.5} className="text-success" />
+        <CircleCheckIcon
+          size={16}
+          strokeWidth={1.5}
+          className="text-success"
+          aria-label="Completed"
+        />
       );
 
     default:

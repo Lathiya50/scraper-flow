@@ -17,14 +17,22 @@ import {
   useStoreApi,
   Viewport,
 } from "@xyflow/react";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import "@xyflow/react/dist/style.css";
 import { CreateFlowNode } from "@/lib/workflow/createFlowNode";
 import { TaskType } from "@/types/TaskType";
 import NodeComponent from "./nodes/NodeComponent";
 import { AppNode } from "@/types/appNode";
 import DeletableEdge from "./edges/DeletableEdge";
+import useFlowValidation from "@/components/hooks/useFlowValidation";
 import { TaskRegistry } from "@/lib/workflow/task/registry";
+import { useMediaQuery } from "@/components/hooks/useMediaQuery";
 
 interface Props {
   workflow: Workflow;
@@ -41,7 +49,13 @@ const edgeTypes = {
   default: DeletableEdge,
 };
 const snapGrid: [number, number] = [50, 50];
-const fitViewOptions = { padding: 1 };
+
+// React Flow marks draggable nodes and edges as "nopan", so one finger or a
+// pinch that starts on a node does nothing, and on a phone nodes cover most of
+// the canvas. Nodes only move by their grip, so on touch leave them out and
+// keep "nopan" for handles, the grip and scrollable fields. React Flow puts
+// the value in a CSS selector, `.${noPanClassName}`, so :not() works here.
+const TOUCH_NO_PAN = "nopan:not(.react-flow__node):not(.react-flow__edge)";
 
 function parseDefinition(definition: string): {
   nodes: AppNode[];
@@ -84,6 +98,18 @@ function FlowEditor(props: Props) {
     getViewport,
   } = useReactFlow();
   const store = useStoreApi<AppNode, Edge>();
+  const isTouch = useMediaQuery("(pointer: coarse)");
+  // A full canvas of padding on each side leaves nodes unreadable on phones
+  // and tablets
+  const isCompact = useMediaQuery("(max-width: 1279px)");
+  // Upright controls would cover half the canvas of a small phone or one
+  // held sideways
+  const isShort = useMediaQuery("(max-height: 600px)");
+  const fitViewOptions = useMemo(
+    () => (isCompact ? { padding: 0.1, maxZoom: 1 } : { padding: 1 }),
+    [isCompact]
+  );
+  const { clearInputError } = useFlowValidation();
 
   // A saved viewport can leave nodes outside the canvas (it was saved at
   // another window size or with the task menu collapsed). Once the nodes are
@@ -113,6 +139,7 @@ function FlowEditor(props: Props) {
     getNodesBounds,
     getViewport,
     fitView,
+    fitViewOptions,
   ]);
 
   // Only reload if this instance is reused for a different workflow
@@ -160,8 +187,9 @@ function FlowEditor(props: Props) {
           [targetHandle]: "",
         },
       }));
+      clearInputError(connection.target, targetHandle);
     },
-    [setEdges, updateNodeData]
+    [setEdges, updateNodeData, clearInputError]
   );
 
   // The entry point (launch browser) cannot be added back from the task menu,
@@ -253,6 +281,14 @@ function FlowEditor(props: Props) {
         defaultViewport={initialFlow.viewport ?? undefined}
         fitView={!initialFlow.viewport}
         fitViewOptions={fitViewOptions}
+        // The default (0.5) is too close to fit a workflow on a phone
+        minZoom={isCompact ? 0.1 : 0.2}
+        noPanClassName={isTouch ? TOUCH_NO_PAN : "nopan"}
+        // Would take the double tap that brings a step to full size (NodeCard)
+        zoomOnDoubleClick={!isTouch}
+        // A fitted workflow reaches the screen edges, where picking up a step
+        // would start a fast pan and fling it away
+        autoPanOnNodeDrag={!isTouch}
         onDragOver={onDragOver}
         onDrop={onDrop}
         onConnect={onConnect}
@@ -266,6 +302,7 @@ function FlowEditor(props: Props) {
       >
         <Controls
           position="bottom-left"
+          orientation={isShort ? "horizontal" : "vertical"}
           fitViewOptions={fitViewOptions}
           // The lock toggle would re-enable dragging/connecting
           showInteractive={!isPublished}

@@ -24,17 +24,17 @@ const ROWS = [
  */
 export default function RunsTableSkeleton() {
   return (
-    <div className="container w-full py-6" aria-busy="true">
+    <div className="container w-full py-6 max-sm:px-4" aria-busy="true">
       <span className="sr-only" role="status">
         Loading runs
       </span>
       <div className="overflow-hidden rounded-xl border bg-card" aria-hidden>
-        <Table className="h-full">
+        <Table className="h-full max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="h-10 text-xs font-normal">Run</TableHead>
               <TableHead className="h-10 text-xs font-normal">Status</TableHead>
-              <TableHead className="h-10 text-right text-xs font-normal">
+              <TableHead className="h-10 text-right text-xs font-normal max-sm:hidden">
                 Credits
               </TableHead>
               <TableHead className="h-10 text-right text-xs font-normal">
@@ -49,7 +49,7 @@ export default function RunsTableSkeleton() {
                   <div className="flex flex-col gap-0.5">
                     {/* execution id: font-mono text-[13px] */}
                     <div className="flex h-[19.5px] items-center">
-                      <Skeleton className="h-3.5 w-[200px]" />
+                      <Skeleton className="h-3.5 w-[80px] min-[360px]:w-[96px] sm:w-[200px]" />
                     </div>
                     <div className="flex h-4 items-center">
                       <Skeleton className={cn("h-3", row.trigger)} />
@@ -67,7 +67,7 @@ export default function RunsTableSkeleton() {
                     </div>
                   </div>
                 </TableCell>
-                <TableCell className="py-3">
+                <TableCell className="py-3 max-sm:hidden">
                   <Skeleton className="ml-auto h-3.5 w-6" />
                 </TableCell>
                 <TableCell className="py-3">

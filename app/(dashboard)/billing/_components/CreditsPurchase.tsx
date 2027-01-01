@@ -15,18 +15,9 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { ZapIcon } from "lucide-react";
 
-const packStyle: Record<PackId, { iconClassName: string; tag?: string }> = {
-  [PackId.SMALL]: {
-    iconClassName: "text-blue-600 dark:text-blue-400",
-    tag: "Starter",
-  },
-  [PackId.MEDIUM]: {
-    iconClassName: "text-purple-600 dark:text-purple-400",
-  },
-  [PackId.LARGE]: {
-    iconClassName: "text-amber-600 dark:text-amber-400",
-    tag: "Most credits",
-  },
+const packTag: Partial<Record<PackId, string>> = {
+  [PackId.SMALL]: "Starter",
+  [PackId.LARGE]: "Most credits",
 };
 
 function CreditsPurchase() {
@@ -34,13 +25,34 @@ function CreditsPurchase() {
   const packRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
 
   const mutation = useMutation({
-    mutationFn: PurchaseCredits,
-    onError: (error) => {
-      toast.error(error.message || "Failed to start checkout", {
+    mutationFn: async (packId: PackId) => {
+      const url = await PurchaseCredits(packId);
+      // A failed request can resolve with nothing instead of throwing
+      if (!url) throw new Error("No checkout URL");
+      return url;
+    },
+    onSuccess: (url) => {
+      window.location.href = url;
+    },
+    // Production builds hide server error messages, so don't show them
+    onError: () => {
+      toast.error("Could not start checkout. Please try again", {
         id: "purchase-credits",
       });
     },
   });
+  // Still busy after success: the browser is opening Stripe
+  const isOpening = mutation.isPending || mutation.isSuccess;
+
+  // Back from Stripe can restore this page exactly as it was left
+  const { reset } = mutation;
+  React.useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) reset();
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, [reset]);
 
   const selected =
     CreditsPack.find((pack) => pack.id === selectedPack) ?? CreditsPack[0];
@@ -78,11 +90,10 @@ function CreditsPurchase() {
         <div
           role="radiogroup"
           aria-label="Credit pack"
-          className="grid gap-3 sm:grid-cols-3"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-3 md:grid-cols-1 lg:grid-cols-3"
         >
           {CreditsPack.map((pack, index) => {
             const isSelected = selectedPack === pack.id;
-            const style = packStyle[pack.id];
             return (
               <button
                 key={pack.id}
@@ -100,21 +111,21 @@ function CreditsPurchase() {
                   isSelected && "border-primary bg-primary/5 hover:bg-primary/5"
                 )}
               >
-                <span className="mb-2 flex h-5 items-center justify-between gap-2">
+                <span className="mb-2 flex min-h-5 flex-wrap items-center justify-between gap-2">
                   <ZapIcon
                     aria-hidden
                     size={16}
                     strokeWidth={1.5}
-                    className={style.iconClassName}
+                    className="text-muted-foreground"
                   />
                   {isSelected ? (
                     <span className="rounded-md bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground">
                       Selected
                     </span>
                   ) : (
-                    style.tag && (
+                    packTag[pack.id] && (
                       <span className="rounded-md border px-2 py-0.5 text-[11px] text-muted-foreground">
-                        {style.tag}
+                        {packTag[pack.id]}
                       </span>
                     )
                   )}
@@ -131,8 +142,8 @@ function CreditsPurchase() {
           })}
         </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-muted-foreground">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <p className="text-sm text-muted-foreground sm:flex-1">
             {selected.name} ·{" "}
             <span className="font-mono tabular-nums">
               {selected.credits.toLocaleString("en-US")}
@@ -140,10 +151,10 @@ function CreditsPurchase() {
             credits · checkout by Stripe
           </p>
           <Button
-            disabled={mutation.isPending}
+            disabled={isOpening}
             onClick={() => mutation.mutate(selectedPack)}
           >
-            Continue to checkout
+            {isOpening ? "Opening Stripe…" : "Continue to checkout"}
           </Button>
         </div>
       </CardContent>

@@ -20,12 +20,12 @@ const buttonVariants = cva(
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
         sidebarIcon:
-          "!h-9 gap-3 !justify-start px-3 font-normal text-muted-foreground hover:bg-accent hover:text-foreground",
+          "!h-9 coarse:!h-10 gap-3 !justify-start px-3 font-normal text-muted-foreground hover:bg-accent hover:text-foreground",
         sidebarActiveItem:
-          "!h-9 gap-3 !justify-start px-3 bg-secondary text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]",
+          "!h-9 coarse:!h-10 gap-3 !justify-start px-3 bg-secondary text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]",
       },
       size: {
-        default: "h-9 px-4",
+        default: "h-9 px-4 coarse:h-10",
         sm: "h-8 rounded-md px-3 text-[13px]",
         lg: "h-11 px-6",
         icon: "h-9 w-9",

@@ -1,5 +1,5 @@
 "use client";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CopyIcon, Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -42,9 +42,12 @@ export default function DuplicateCreateWorkflowDialog({ workflowId }: Props) {
   const [open, setOpen] = useState(false);
   const form = useForm<duplicateWorkflowSchemaType>({
     resolver: zodResolver(duplicateWorkflowSchema),
-    defaultValues: { workflowId },
+    defaultValues: { workflowId, name: "", description: "" },
   });
 
+  // Set at once, unlike isPending: stops a second submit before the button is
+  // disabled, which would end in a false "already exists" error
+  const submitting = useRef(false);
   const { mutate, isPending } = useMutation({
     mutationFn: DuplicateWorkflow,
     onSuccess: (result) => {
@@ -63,10 +66,15 @@ export default function DuplicateCreateWorkflowDialog({ workflowId }: Props) {
         id: "duplicate-workflow",
       });
     },
+    onSettled: () => {
+      submitting.current = false;
+    },
   });
   const onSubmit = useCallback(
     (values: duplicateWorkflowSchemaType) => {
-      toast.loading("Duplicating workflow...", {
+      if (submitting.current) return;
+      submitting.current = true;
+      toast.loading("Duplicating workflow…", {
         id: "duplicate-workflow",
       });
       mutate(values);
@@ -86,7 +94,9 @@ export default function DuplicateCreateWorkflowDialog({ workflowId }: Props) {
           variant={"ghost"}
           size={"icon"}
           className={cn(
-            "h-7 w-7 shrink-0 text-muted-foreground opacity-0 transition-[opacity,background-color] duration-150 ease-out focus-visible:opacity-100 group-hover/card:opacity-100"
+            "h-7 w-7 coarse:size-10 shrink-0 text-muted-foreground opacity-0 transition-[opacity,background-color] duration-150 ease-out focus-visible:opacity-100 group-hover/card:opacity-100",
+            // Touch screens have no hover: always show it there
+            "[@media(hover:none)]:opacity-100"
           )}
           title="Duplicate workflow"
           aria-label="Duplicate workflow"
@@ -97,7 +107,6 @@ export default function DuplicateCreateWorkflowDialog({ workflowId }: Props) {
       <DialogContent className="px-0">
         <CustomDialogHeader
           icon={CopyIcon}
-          tone="purple"
           title="Duplicate workflow"
           subtitle="Creates a copy of this workflow as a new draft"
         />
@@ -161,7 +170,7 @@ export default function DuplicateCreateWorkflowDialog({ workflowId }: Props) {
                 </DialogClose>
                 <Button type="submit" disabled={isPending}>
                   {isPending && <Loader2 className="animate-spin" />}
-                  {isPending ? "Duplicating" : "Duplicate"}
+                  {isPending ? "Duplicating…" : "Duplicate"}
                 </Button>
               </DialogActions>
             </form>

@@ -7,7 +7,7 @@ import React from "react";
 function Loading() {
   return (
     <div
-      className="flex min-h-screen flex-col items-center justify-center gap-6 bg-background px-4 py-12"
+      className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-4 py-12"
       aria-busy="true"
     >
       <Logo fontSize="text-lg" iconSize={18} />

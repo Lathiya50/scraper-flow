@@ -1,6 +1,7 @@
 import {
   FlowToExecutionPlan,
   FlowToExecutionPlanValidationError,
+  getPlanErrorMessage,
 } from "@/lib/workflow/executionPlan";
 import { AppNode } from "@/types/appNode";
 import { useReactFlow } from "@xyflow/react";
@@ -20,11 +21,14 @@ const useExecutionPlan = () => {
           toast.error("No entry point found");
           break;
         case FlowToExecutionPlanValidationError.INVALID_INPUTS:
-          toast.error("Not all inputs are valid");
+          toast.error("Fill in or connect the highlighted inputs");
           setInvalidInputs(error.invalidElements || []);
           break;
         default:
-          toast.error("something went wrong");
+          toast.error(
+            getPlanErrorMessage(error.type) ??
+              "This workflow could not be checked. Try again"
+          );
           break;
       }
     },

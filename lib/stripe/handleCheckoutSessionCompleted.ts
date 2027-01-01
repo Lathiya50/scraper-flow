@@ -2,7 +2,6 @@ import "server-only";
 import Stripe from "stripe";
 import { getCreditsPack, PackId } from "@/types/billing";
 import prisma from "@/lib/prisma";
-import { Prisma } from "@prisma/client";
 
 export async function HandleCheckoutSessionCompleted(
   event: Stripe.Checkout.Session
@@ -30,44 +29,44 @@ export async function HandleCheckoutSessionCompleted(
     return;
   }
 
-  // Stripe retries webhooks; only credit a given checkout session once.
-  // Serializable isolation makes concurrent deliveries conflict instead of
-  // both passing the existence check.
-  const credited = await prisma.$transaction(
-    async (tx) => {
-      const existing = await tx.userPurchase.findFirst({
-        where: { stripeId: event.id },
-        select: { id: true },
-      });
-      if (existing) {
-        return false;
-      }
-      await tx.userBalance.upsert({
-        where: { userId },
-        create: {
-          userId,
-          credits: purchasePack.credits,
+  // Only credit a given checkout session once: Stripe retries webhooks, and the
+  // billing page confirms the same session. The lock (released when the
+  // transaction ends) makes concurrent calls for one session take turns, so the
+  // later one sees the purchase. Serializable isolation would reject them
+  // instead, along with purchases that overlap a workflow spending credits.
+  const credited = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${event.id}, 0))`;
+    const existing = await tx.userPurchase.findFirst({
+      where: { stripeId: event.id },
+      select: { id: true },
+    });
+    if (existing) {
+      return false;
+    }
+    await tx.userBalance.upsert({
+      where: { userId },
+      create: {
+        userId,
+        credits: purchasePack.credits,
+      },
+      update: {
+        credits: {
+          increment: purchasePack.credits,
         },
-        update: {
-          credits: {
-            increment: purchasePack.credits,
-          },
-        },
-      });
+      },
+    });
 
-      await tx.userPurchase.create({
-        data: {
-          userId,
-          stripeId: event.id,
-          description: `${purchasePack.name} - ${purchasePack.credits} credits`,
-          amount: event.amount_total ?? 0,
-          currency: event.currency ?? "usd",
-        },
-      });
-      return true;
-    },
-    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
-  );
+    await tx.userPurchase.create({
+      data: {
+        userId,
+        stripeId: event.id,
+        description: `${purchasePack.name} - ${purchasePack.credits} credits`,
+        amount: event.amount_total ?? 0,
+        currency: event.currency ?? "usd",
+      },
+    });
+    return true;
+  });
   if (!credited) {
     console.log(`Checkout session ${event.id} already processed, skipping`);
     return;

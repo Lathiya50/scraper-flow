@@ -1,43 +1,20 @@
-import { UpdateWorkflow } from "@/actions/workflows/updateWorkflow";
+"use client";
 import { Button } from "@/components/ui/button";
-import { useMutation } from "@tanstack/react-query";
-import { useReactFlow } from "@xyflow/react";
+import { useUnsavedChanges } from "@/components/context/UnsavedChangesContext";
 import { CheckIcon } from "lucide-react";
 import React from "react";
-import { toast } from "sonner";
 
-function SaveBtn({ workflowId }: { workflowId: string }) {
-  const { toObject } = useReactFlow();
-
-  const saveMutation = useMutation({
-    mutationFn: UpdateWorkflow,
-    onSuccess: () => {
-      toast.success("Workflow saved", {
-        id: "save-workflow",
-      });
-    },
-    onError: () => {
-      toast.error("Failed to save workflow", {
-        id: "save-workflow",
-      });
-    },
-  });
+function SaveBtn() {
+  const unsaved = useUnsavedChanges();
   return (
     <Button
-      disabled={saveMutation.isPending}
+      disabled={!unsaved || unsaved.isSaving}
       variant={"outline"}
       size={"sm"}
-      onClick={() => {
-        const workflowDefinition = JSON.stringify(toObject());
-        toast.loading("Saving workflow…", { id: "save-workflow" });
-        saveMutation.mutate({
-          id: workflowId,
-          definition: workflowDefinition,
-        });
-      }}
+      onClick={() => unsaved?.save()}
     >
       <CheckIcon size={14} strokeWidth={1.5} />
-      Save
+      <span className="max-sm:sr-only">Save</span>
     </Button>
   );
 }

@@ -1,18 +1,19 @@
 import { ExecutionEnvironment } from "@/types/executor";
 import { ClickElementTask } from "../task/ClickElement";
 import { NavigateUrlTask } from "../task/NavigateUrl";
-import { getUrlError } from "../urlGuard";
+import { getUrlError, withHttps } from "../urlGuard";
 import { guardPage } from "../pageGuard";
 
 export async function NavigateUrlExecutor(
   environment: ExecutionEnvironment<typeof NavigateUrlTask>
 ): Promise<boolean> {
   try {
-    const url = environment.getInput("URL");
-    if (!url) {
+    const input = environment.getInput("URL");
+    if (!input) {
       environment.log.error("Input URL is required");
       return false;
     }
+    const url = withHttps(input);
     const urlError = await getUrlError(url);
     if (urlError) {
       environment.log.error(urlError);

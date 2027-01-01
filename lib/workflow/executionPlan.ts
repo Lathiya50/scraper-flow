@@ -6,10 +6,42 @@ import {
 import { Edge } from "@xyflow/react";
 import { TaskRegistry } from "./task/registry";
 
+// Far above any real workflow: one posted by hand could hold thousands of steps
+const MAX_NODES = 100;
+const MAX_EDGES = 500;
+const MAX_DEFINITION_LENGTH = 256 * 1024;
+
 export enum FlowToExecutionPlanValidationError {
   "NO_ENTRY_POINT",
   "INVALID_INPUTS",
+  "MULTIPLE_ENTRY_POINTS",
+  "TOO_LARGE",
 }
+
+/**
+ * Parses a definition sent by the browser. Use it instead of JSON.parse before
+ * planning or saving: it refuses one that is too large or has the wrong shape.
+ */
+export function parseFlowDefinition(definition: string): {
+  nodes: AppNode[];
+  edges: Edge[];
+} {
+  if (typeof definition !== "string") throw new Error("Invalid workflow");
+  if (definition.length > MAX_DEFINITION_LENGTH) {
+    throw new Error(
+      `The workflow is too large (max ${MAX_DEFINITION_LENGTH / 1024} KB)`
+    );
+  }
+  const flow = JSON.parse(definition);
+  if (!Array.isArray(flow?.nodes) || !Array.isArray(flow?.edges)) {
+    throw new Error("Invalid workflow");
+  }
+  if (flow.nodes.length > MAX_NODES || flow.edges.length > MAX_EDGES) {
+    throw new Error(errorMessages[FlowToExecutionPlanValidationError.TOO_LARGE]);
+  }
+  return flow;
+}
+
 type FlowToExecutionPlanType = {
   executionPlan?: WorkflowExecutionPlan;
   error?: {
@@ -18,13 +50,52 @@ type FlowToExecutionPlanType = {
   };
 };
 
+const errorMessages: Record<FlowToExecutionPlanValidationError, string> = {
+  [FlowToExecutionPlanValidationError.NO_ENTRY_POINT]:
+    "The workflow has no Launch browser step",
+  [FlowToExecutionPlanValidationError.INVALID_INPUTS]:
+    "Some steps have missing inputs",
+  [FlowToExecutionPlanValidationError.MULTIPLE_ENTRY_POINTS]:
+    "A workflow can only have one Launch browser step",
+  [FlowToExecutionPlanValidationError.TOO_LARGE]: `The workflow is too large (max ${MAX_NODES} steps and ${MAX_EDGES} connections)`,
+};
+
+/** Readable text for an error returned by FlowToExecutionPlan. */
+export function getPlanErrorMessage(
+  type: FlowToExecutionPlanValidationError
+): string {
+  return errorMessages[type];
+}
+
 export function FlowToExecutionPlan(
   nodes: AppNode[],
   edges: Edge[]
 ): FlowToExecutionPlanType {
-  const entryPoint = nodes.find(
+  if (nodes.length > MAX_NODES || edges.length > MAX_EDGES) {
+    return { error: { type: FlowToExecutionPlanValidationError.TOO_LARGE } };
+  }
+  const edgesByTarget = new Map<string, Edge[]>();
+  for (const edge of edges) {
+    const incoming = edgesByTarget.get(edge.target);
+    if (incoming) incoming.push(edge);
+    else edgesByTarget.set(edge.target, [edge]);
+  }
+  const incomingEdges = (node: AppNode) => edgesByTarget.get(node.id) ?? [];
+  const nodeIds = new Set(nodes.map((node) => node.id));
+
+  const entryPoints = nodes.filter(
     (node) => TaskRegistry[node.data.type].isEntryPoint
   );
+  // The editor cannot create this, but a posted definition could: each one
+  // would start another browser
+  if (entryPoints.length > 1) {
+    return {
+      error: {
+        type: FlowToExecutionPlanValidationError.MULTIPLE_ENTRY_POINTS,
+      },
+    };
+  }
+  const entryPoint = entryPoints[0];
   if (!entryPoint) {
     return {
       error: {
@@ -35,7 +106,11 @@ export function FlowToExecutionPlan(
   const inputWithErrors: AppNodeMissingInputs[] = [];
   const planned = new Set<string>();
 
-  const invalidInputs = getInvalidInputs(entryPoint, edges, planned);
+  const invalidInputs = getInvalidInputs(
+    entryPoint,
+    incomingEdges(entryPoint),
+    planned
+  );
   if (invalidInputs.length > 0) {
     inputWithErrors.push({
       nodeId: entryPoint.id,
@@ -62,10 +137,17 @@ export function FlowToExecutionPlan(
       if (planned.has(currentNode.id)) {
         continue;
       }
-      const invalidInputs = getInvalidInputs(currentNode, edges, planned);
+      const invalidInputs = getInvalidInputs(
+        currentNode,
+        incomingEdges(currentNode),
+        planned
+      );
       if (invalidInputs.length > 0) {
-        const incomers = getIncomers(currentNode, nodes, edges);
-        if (incomers.every((incomer: any) => planned.has(incomer.id))) {
+        // A connection to a deleted step never becomes ready: don't wait for it
+        const incomersPlanned = incomingEdges(currentNode).every(
+          (edge) => planned.has(edge.source) || !nodeIds.has(edge.source)
+        );
+        if (incomersPlanned) {
           // All incomers are planned but inputs are still invalid: the workflow is invalid
           console.error(
             "Invalid inputs found for node",
@@ -93,7 +175,7 @@ export function FlowToExecutionPlan(
   for (const node of nodes) {
     if (planned.has(node.id)) continue;
     if (inputWithErrors.some((item) => item.nodeId === node.id)) continue;
-    const invalidInputs = getInvalidInputs(node, edges, planned);
+    const invalidInputs = getInvalidInputs(node, incomingEdges(node), planned);
     inputWithErrors.push({
       nodeId: node.id,
       inputs: invalidInputs,
@@ -110,7 +192,11 @@ export function FlowToExecutionPlan(
   return { executionPlan };
 }
 
-function getInvalidInputs(node: AppNode, edges: Edge[], planned: Set<string>) {
+function getInvalidInputs(
+  node: AppNode,
+  incomingEdges: Edge[],
+  planned: Set<string>
+) {
   const invalidInputs = [];
 
   const inputs = TaskRegistry[node.data.type].inputs;
@@ -120,8 +206,7 @@ function getInvalidInputs(node: AppNode, edges: Edge[], planned: Set<string>) {
     if (inputValueProvided) {
       continue;
     }
-    const incommingEdge = edges.filter((edge) => edge.target === node.id);
-    const inputLinkedToOutput = incommingEdge.find(
+    const inputLinkedToOutput = incomingEdges.find(
       (edge) => edge.targetHandle === input.name
     );
     const requiredInputProvidedByVisitedOutput =
@@ -143,21 +228,3 @@ function getInvalidInputs(node: AppNode, edges: Edge[], planned: Set<string>) {
   }
   return invalidInputs;
 }
-
-export const getIncomers = (
-  node: AppNode,
-  nodes: AppNode[],
-  edges: Edge[]
-): AppNode[] => {
-  if (!node.id) {
-    return [];
-  }
-  const incomersIds = new Set();
-  edges.forEach((edge) => {
-    if (edge.target === node.id) {
-      incomersIds.add(edge.source);
-    }
-  });
-
-  return nodes.filter((n) => incomersIds.has(n.id));
-};

@@ -16,12 +16,15 @@ export const GetPeriods = async () => {
       startedAt: true,
     },
   });
-  const currentYear = new Date().getFullYear();
+  const now = new Date();
+  const currentYear = now.getFullYear();
   const minYear = years._min?.startedAt?.getFullYear() || currentYear;
   const periods: Period[] = [];
 
   for (let year = minYear; year <= currentYear; year++) {
-    for (let month = 0; month <= 11; month++) {
+    // No months that haven't started yet
+    const lastMonth = year === currentYear ? now.getMonth() : 11;
+    for (let month = 0; month <= lastMonth; month++) {
       periods.push({
         year,
         month,

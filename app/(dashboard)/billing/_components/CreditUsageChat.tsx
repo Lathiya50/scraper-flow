@@ -16,7 +16,7 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts";
-import { ChartDataTable, ChartView, ChartViewToggle } from "@/components/ChartDataTable";
+import { ChartDataTable, ChartView, ChartViewToggle, formatAxisValue } from "@/components/ChartDataTable";
 import { GetCreditUsageInPeriod } from "@/actions/analytics/getCreditUsageInPeriod";
 import { cn } from "@/lib/utils";
 
@@ -61,8 +61,8 @@ export default function CreditUsageChat({
   const [view, setView] = useState<ChartView>("chart");
   return (
     <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 p-6 pb-2">
-        <div className="space-y-1">
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4 space-y-0 p-6 pb-2">
+        <div className="min-w-0 flex-1 basis-28 space-y-1">
           <CardTitle className={cn(compact && "text-sm")}>{title}</CardTitle>
           <CardDescription>{description}</CardDescription>
         </div>
@@ -83,7 +83,7 @@ export default function CreditUsageChat({
           config={chartConfig}
           className={cn("aspect-auto w-full", compact ? "h-[180px]" : "h-[240px]")}
         >
-          <BarChart data={data} accessibilityLayer margin={{ top: 8, left: 0, right: 8 }}>
+          <BarChart data={data} accessibilityLayer margin={{ top: 8, left: 0, right: 24 }}>
             <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
             <XAxis
               dataKey={"date"}
@@ -98,8 +98,9 @@ export default function CreditUsageChat({
               tickLine={false}
               axisLine={false}
               allowDecimals={false}
-              width={32}
+              width={40}
               tick={axisTick}
+              tickFormatter={formatAxisValue}
             />
             <ChartLegend
               verticalAlign="top"

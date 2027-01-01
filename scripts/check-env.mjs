@@ -24,7 +24,7 @@ const isDev = process.env.NODE_ENV !== "production" && !process.argv.includes("-
 nextEnv.loadEnvConfig(root, isDev, { info: () => {}, error: console.error });
 
 // Set by Node / Vercel at runtime, never by the user.
-const PLATFORM_VARS = new Set(["NODE_ENV", "VERCEL_ENV"]);
+const PLATFORM_VARS = new Set(["NODE_ENV", "VERCEL", "VERCEL_ENV"]);
 
 const examplePath = path.join(root, ".env.example");
 if (!fs.existsSync(examplePath)) {
@@ -100,12 +100,12 @@ for (const name of ["API_SECRET", "ENCRYPTION_SECRET"]) {
     isSet(name) &&
     (looksLikePlaceholder(process.env[name]) || isExampleSecret(name))
   ) {
-    problems.push(`${name} still has an example value; generate one with: openssl rand -hex 32`);
+    problems.push(`${name} still has an example value; replace it with your own random value`);
   }
 }
 const secret = process.env.ENCRYPTION_SECRET;
 if (secret && !/^[0-9a-fA-F]{64}$/.test(secret)) {
-  problems.push("ENCRYPTION_SECRET must be 64 hex characters (generate with: openssl rand -hex 32)");
+  problems.push("ENCRYPTION_SECRET must be 64 characters, using only 0-9 and a-f");
 }
 // A Clerk publishable key is "pk_test_" / "pk_live_" + base64("<frontend-api-host>$").
 // Anything else (e.g. a Stripe pk_test_51... key pasted by mistake) makes Clerk's
@@ -131,6 +131,17 @@ for (const [name, prefix] of [
 const appUrl = process.env.NEXT_PUBLIC_APP_URL;
 if (appUrl && !/^https?:\/\//.test(appUrl)) {
   problems.push("NEXT_PUBLIC_APP_URL must start with http:// or https://");
+} else if (
+  appUrl &&
+  process.env.VERCEL_ENV === "production" &&
+  (!appUrl.startsWith("https://") ||
+    /localhost|127\.0\.0\.1|ngrok/i.test(appUrl))
+) {
+  // Scheduled runs are sent here together with API_SECRET, and Stripe sends
+  // buyers back here
+  problems.push(
+    "NEXT_PUBLIC_APP_URL must be the public https address of the live site, not localhost or an ngrok address. Set it in Vercel, Settings, Environment Variables, Production"
+  );
 }
 
 console.log(`Checking environment (${isDev ? "development" : "production"})…`);

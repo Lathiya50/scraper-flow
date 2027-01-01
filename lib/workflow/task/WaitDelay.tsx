@@ -20,7 +20,7 @@ export const WaitDelayTask = {
       name: "Delay (seconds)",
       type: TaskParamType.NUMBER,
       required: true,
-      helperText: "Number of seconds to wait (max 300)",
+      helperText: "Number of seconds to wait (max 45)",
       hideHandle: true,
     },
   ] as const,

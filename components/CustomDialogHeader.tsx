@@ -3,20 +3,19 @@ import { DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { cn } from "@/lib/utils";
 import { LucideIcon } from "lucide-react";
 
-// Each kind of thing keeps the colour it has in the sidebar
-export type DialogTone = "purple" | "amber" | "blue" | "green" | "red";
+// DESIGN.md: task hues stay on task icons, so a tile is neutral unless the
+// dialog publishes (green) or deletes (red)
+export type DialogTone = "neutral" | "green" | "red";
 
 const TONE: Record<DialogTone, string> = {
-  purple: "bg-purple-500/10 text-purple-600 dark:text-purple-400",
-  amber: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-  blue: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+  neutral: "bg-muted text-muted-foreground",
   green: "bg-primary/10 text-primary",
   red: "bg-destructive/10 text-destructive",
 };
 
 export function DialogIconTile({
   icon: Icon,
-  tone = "green",
+  tone = "neutral",
 }: {
   icon: LucideIcon;
   tone?: DialogTone;

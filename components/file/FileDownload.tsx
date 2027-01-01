@@ -101,12 +101,14 @@ export const FileDownload = ({
 
   return (
     <div className="flex flex-col space-y-2">
-      <div className="border rounded-lg p-4 bg-gray-50 dark:bg-gray-900">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <FileIcon className="h-8 w-8 text-muted-foreground" />
-            <div>
-              <p className="text-sm font-medium">{fileName}</p>
+      <div className="border rounded-lg p-4 bg-secondary">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center space-x-3">
+            <FileIcon className="h-8 w-8 shrink-0 text-muted-foreground" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium" title={fileName}>
+                {fileName}
+              </p>
               <p className="text-xs text-muted-foreground">
                 {formatFileSize(approximateFileSize)} •{" "}
                 {getFileExtension().toUpperCase()} File

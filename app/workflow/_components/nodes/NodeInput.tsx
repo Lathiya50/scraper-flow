@@ -46,7 +46,7 @@ function NodeInput(props: Props) {
           position={Position.Left}
           title={input.type.toLowerCase().replace("_", " ")}
           className={cn(
-            "!-left-[5px] !h-2.5 !w-2.5 !rounded-full !border-2 !border-card",
+            "nopan !-left-[5px] !h-2.5 !w-2.5 !rounded-full !border-2 !border-card",
             ColorForHandle[input.type]
           )}
         />

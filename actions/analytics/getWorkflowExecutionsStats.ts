@@ -28,6 +28,7 @@ export const GetWorkflowExecutionsStats = async (period: Period) => {
         lte: dateRange.endDate,
       },
     },
+    select: { startedAt: true, status: true },
   });
   const dateFormat = "yyyy-MM-dd";
 

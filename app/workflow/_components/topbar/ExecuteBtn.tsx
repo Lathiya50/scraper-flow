@@ -1,5 +1,5 @@
 "use client";
-import React from "react";
+import React, { useRef } from "react";
 import { RunWorkflow } from "@/actions/workflows/runWorkflow";
 import useExecutionPlan from "@/components/hooks/useExecutionPlan";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Loader2Icon, PlayIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { useLiveExecution } from "@/components/context/LiveExecutionContext";
+import { useUnsavedChanges } from "@/components/context/UnsavedChangesContext";
 
 function ExecuteBtn({
   workflowId,
@@ -21,6 +22,11 @@ function ExecuteBtn({
   const { toObject } = useReactFlow();
   const router = useRouter();
   const live = useLiveExecution();
+  const unsaved = useUnsavedChanges();
+
+  // Set at once, unlike isPending: a double click would otherwise start, and
+  // charge for, two runs
+  const starting = useRef(false);
 
   const mutation = useMutation({
     mutationFn: RunWorkflow,
@@ -38,13 +44,23 @@ function ExecuteBtn({
         description: "Watch each step run on the canvas",
         action: {
           label: "View run",
-          onClick: () =>
-            router.push(`/workflow/runs/${workflowId}/${executionId}`),
+          onClick: () => {
+            const viewRun = () =>
+              router.push(`/workflow/runs/${workflowId}/${executionId}`);
+            if (unsaved) unsaved.guard(viewRun);
+            else viewRun();
+          },
         },
       });
     },
-    onError: (error) => {
-      toast.error(error.message, { id: "flow-execution" });
+    // Thrown messages are replaced by a generic one in production
+    onError: () => {
+      toast.error("Could not start the run, try again", {
+        id: "flow-execution",
+      });
+    },
+    onSettled: () => {
+      starting.current = false;
     },
   });
 
@@ -54,12 +70,14 @@ function ExecuteBtn({
     <Button
       size={"sm"}
       disabled={busy}
-      onClick={async () => {
+      onClick={() => {
+        if (starting.current) return;
         // Published workflows run their stored execution plan on the server,
         // so only drafts are validated from the canvas here
         if (!isPublished && !generate()) {
           return;
         }
+        starting.current = true;
         mutation.mutate({
           workflowId,
           flowDefinition: JSON.stringify(toObject()),
@@ -72,7 +90,7 @@ function ExecuteBtn({
       ) : (
         <PlayIcon size={14} strokeWidth={1.5} className="fill-current" />
       )}
-      {busy ? "Running" : "Execute"}
+      <span className="max-sm:sr-only">{busy ? "Running" : "Execute"}</span>
     </Button>
   );
 }

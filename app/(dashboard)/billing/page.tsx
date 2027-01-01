@@ -13,6 +13,7 @@ import { GetCreditUsageInPeriod } from "@/actions/analytics/getCreditUsageInPeri
 import CreditUsageChat from "./_components/CreditUsageChat";
 import { GetUserPurchaseHistory } from "@/actions/billing/getUserPurchaseHistory";
 import InvoiceBtn from "./_components/InvoiceBtn";
+import CheckoutReturn from "./_components/CheckoutReturn";
 import { formatDate, formatAmount } from "@/lib/format";
 import {
   BalanceCardSkeleton,
@@ -23,13 +24,16 @@ import {
 function BillingPage() {
   return (
     <div className="flex flex-col gap-8">
+      <Suspense fallback={null}>
+        <CheckoutReturn />
+      </Suspense>
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-medium tracking-tight">Billing</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Billing</h1>
         <p className="text-sm text-muted-foreground">
           Credit balance, purchases and invoices
         </p>
       </div>
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Suspense fallback={<BalanceCardSkeleton />}>
           <BalanceCard />
         </Suspense>
@@ -53,7 +57,7 @@ async function BalanceCard() {
     <Card>
       <CardContent className="flex flex-col gap-2 p-6">
         <p className="text-sm text-muted-foreground">Available credits</p>
-        <p className="text-4xl font-medium tracking-tight tabular-nums">
+        <p className="break-words text-4xl font-medium tracking-tight tabular-nums">
           {Math.max(userBalance, 0).toLocaleString("en-US")}
         </p>
         <p className="text-sm text-muted-foreground">
@@ -97,7 +101,7 @@ async function TransactionHistoryCard() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="h-10 border-t text-left text-xs text-muted-foreground">
-                  <th className="px-4 sm:px-6 font-normal">Date</th>
+                  <th className="hidden px-6 font-normal lg:table-cell">Date</th>
                   <th className="px-4 sm:px-6 font-normal">Description</th>
                   <th className="px-4 sm:px-6 text-right font-normal">Amount</th>
                   <th className="px-4 sm:px-6 text-right font-normal">
@@ -108,10 +112,16 @@ async function TransactionHistoryCard() {
               <tbody>
                 {purchases.map((purchase) => (
                   <tr key={purchase.id} className="h-12 border-t">
-                    <td className="whitespace-nowrap px-4 sm:px-6 font-mono text-xs tabular-nums text-muted-foreground">
+                    <td className="hidden whitespace-nowrap px-6 font-mono text-xs lg:table-cell tabular-nums text-muted-foreground">
                       {formatDate(purchase.date)}
                     </td>
-                    <td className="px-4 sm:px-6">{purchase.description}</td>
+                    <td className="px-4 py-2 [overflow-wrap:anywhere] sm:px-6">
+                      {purchase.description}
+                      {/* Below lg the date has no column of its own */}
+                      <span className="block font-mono text-xs tabular-nums text-muted-foreground lg:hidden">
+                        {formatDate(purchase.date)}
+                      </span>
+                    </td>
                     <td className="whitespace-nowrap px-4 sm:px-6 text-right font-mono tabular-nums">
                       {formatAmount(purchase.amount, purchase.currency)}
                     </td>

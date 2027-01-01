@@ -61,7 +61,7 @@ function DeletableEdge(props: EdgeProps) {
           <button
             type="button"
             aria-label="Delete connection"
-            className="flex h-5 w-5 items-center justify-center rounded-full border bg-card text-muted-foreground transition-colors hover:border-destructive/60 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="relative flex h-5 w-5 items-center justify-center rounded-full border bg-card text-muted-foreground transition-colors hover:border-destructive/60 hover:text-destructive coarse:after:absolute coarse:after:-inset-2.5 coarse:after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             onClick={() => {
               setEdges((edges) => edges.filter((edge) => edge.id !== props.id));
             }}

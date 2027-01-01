@@ -131,7 +131,7 @@ components:
 **Mode per surface:**
 - Home, Workflows, Credentials, Billing, Run details: Operate.
 - Workflow editor: Operate (the canvas is the workspace).
-- Sign-in / sign-up: the Clerk card on the editor canvas (dot grid plus real workflow nodes around it, desktop only), with a theme toggle in the header. Chosen in design-shotgun round auth-page-5k7c (2026-12-14).
+- Sign-in / sign-up: the Clerk card on the editor canvas (dot grid, theme toggle in the header). From 1280px wide, a real five-step workflow sits around the card with its edges, its schedule (`0 9 * * 1-5`), a Mon-Fri strip and a run log; below 1280px the schedule and the Mon-Fri strip sit above the card instead (left out when the window is under 700px tall). Backdrop chosen in design-shotgun round auth-page-5k7c (2026-12-14); the "On schedule" sequence added 2027-01-01 (see Motion).
 - README screenshots: the product itself, framed, no marketing layer.
 **Reference sites:** none (no research; built from the shipped UI).
 **Memorable thing:** "Calm, precise control." Every decision below serves it.
@@ -193,7 +193,7 @@ Geist and Geist Mono, loaded from the `geist` npm package (v1.10.0, SIL Open Fon
 - **Status:** a 6px dot plus a word (Completed, Failed, Running, Skipped), with time in mono.
 - **Empty states:** one muted icon, one sentence on what goes here, one primary action. No illustrations.
 - **Loading:** skeletons shaped like the real content (rows, stat tiles, nodes), no spinners for whole pages.
-- **Toasts:** sonner, bottom right; success and error use status colours on the icon only.
+- **Toasts:** sonner, bottom right; on small screens (up to 600px wide or 480px tall) at the top under the header, clear of dialog and zoom buttons; success and error use status colours on the icon only.
 
 ## Do's and Don'ts
 
@@ -206,7 +206,7 @@ Geist and Geist Mono, loaded from the `geist` npm package (v1.10.0, SIL Open Fon
 - Don't add shadows to in-page surfaces, glows on dark mode, or gradients anywhere.
 - Don't nest cards, or build pages from stacks of cards when a table or rows will do.
 - Don't add a second accent colour, purple/indigo gradients, or coloured left borders on cards.
-- Don't animate anything that does not report a change of state.
+- Don't animate anything that does not report a change of state (one exception: the sign-in / sign-up backdrop, see Motion).
 
 ## Motion
 
@@ -215,6 +215,7 @@ Geist and Geist Mono, loaded from the `geist` npm package (v1.10.0, SIL Open Fon
 - **Duration:** 100-150ms for press and hover, 150-250ms for controls and popovers, 250-300ms for dialogs, sheets and toasts. Nothing longer.
 - **Reduced motion:** respect `prefers-reduced-motion` by dropping transitions; state changes still show instantly.
 - **The one authored moment:** during a live run, each node on the canvas changes border and badge (Queued → Running → Done or Failed) as the run reaches it, and the top bar shows "Running N of M". Nothing else on the canvas animates.
+- **Exception, sign-in and sign-up only ("On schedule"):** on page load the backdrop plays the schedule once: five weekday runs, 800ms apart, each lighting the five nodes in turn with the editor's running ring (340ms per node, 90ms apart), outlining its day in emerald, then landing that day's dot (250ms) and its run-log line (300ms). About 4.5 seconds in total, never looped, `transform` and `opacity` only. The Clerk card is not animated and is usable from the first frame. The resting styles are the finished week, so reduced motion (and no CSS animation support) shows the end state. Keyframes live in `app/(auth)/auth-motion.css`. The duration limits and the "state changes only" rule still apply everywhere else.
 
 ## Decisions Log
 
@@ -225,3 +226,5 @@ Geist and Geist Mono, loaded from the `geist` npm package (v1.10.0, SIL Open Fon
 | 2026-12-14 | Initial DESIGN.md created; memorable thing "calm, precise control"; three rules adopted: mono for all data, colour means only act/succeeded or step type, no shadows on in-page surfaces | Created by /design-consultation from the shipped UI and design knowledge (no research, outside voices skipped) |
 | 2026-12-14 | Landing page: V1 "live run hero" from design-shotgun round landing-b014; motion rule amended for the landing hero loop, scroll reveals and bar growth (off under reduced motion) | User's choice from the landing design board |
 | 2026-12-28 | Landing page and its public subpages removed; `/` redirects to `/home`; the landing motion exception no longer applies | User's request: keep only the app |
+| 2026-12-28 | Page titles back to 600; navigation, stat cards, credit packs, credential types and dialog tiles use neutral icons; toasts at the top on small screens | User's choice: the app follows this document, and toasts no longer cover buttons on phones |
+| 2027-01-01 | Sign-in and sign-up backdrop plays the "On schedule" sequence (option 4a): node sweep, Mon-Fri strip, run log, compact strip above the card below 1280px. Motion rules get an exception for these two pages only; no landing page and no new in-app motion | User's choice from the five motion options |

@@ -89,6 +89,21 @@
   }
 }
 
+/* iOS zooms the page when a focused field is under 16px. Covers our fields,
+   native selects and Clerk's forms, at any width (tablets, landscape phones) */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1rem) !important;
+  }
+  .cl-formButtonPrimary,
+  .cl-socialButtonsBlockButton,
+  .cl-formFieldInput {
+    min-height: 40px;
+  }
+}
+
 .react-flow__attribution {
   background: transparent !important;
 }
@@ -98,6 +113,41 @@
 }
 .react-flow__controls-button {
   @apply !border-border !bg-card !fill-muted-foreground hover:!bg-accent;
+}
+
+/* React Flow only styles the upright version's dividers */
+.react-flow__controls.horizontal .react-flow__controls-button {
+  @apply border-b-0 border-r last:border-r-0;
+}
+
+/* Touch screens: finger-sized targets on the canvas */
+@media (pointer: coarse) {
+  .react-flow .react-flow__controls-button {
+    width: 40px;
+    height: 40px;
+  }
+  .react-flow__handle::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    height: 36px;
+    width: 44px;
+    transform: translateY(-50%);
+  }
+  /* Reach outwards, away from the field next to the handle */
+  .react-flow__handle-left::after {
+    right: -6px;
+  }
+  .react-flow__handle-right::after {
+    left: -6px;
+  }
+  .react-flow__node :is(input, textarea, [role="combobox"]) {
+    min-height: 40px;
+  }
+  .react-flow__node [aria-label$=" node"] {
+    width: 36px;
+    height: 38px;
+  }
 }
 body {
   font-feature-settings: "ss01", "cv11";

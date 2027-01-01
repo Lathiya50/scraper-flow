@@ -10,9 +10,10 @@ interface Props {
   open: boolean;
   setOpen: (open: boolean) => void;
   workflowName: string;
+  returnFocusRef: React.RefObject<HTMLElement>;
 }
 function DeleteWorkflowDialog(props: Props) {
-  const { open, setOpen, workflowName, workflowId } = props;
+  const { open, setOpen, workflowName, workflowId, returnFocusRef } = props;
 
   const deleteMutation = useMutation({
     mutationFn: DeleteWorkflow,
@@ -38,6 +39,7 @@ function DeleteWorkflowDialog(props: Props) {
         "Its run history, logs and schedule",
       ]}
       isPending={deleteMutation.isPending}
+      returnFocusRef={returnFocusRef}
       onConfirm={() => deleteMutation.mutate(workflowId)}
     />
   );

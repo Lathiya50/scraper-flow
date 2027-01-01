@@ -2,6 +2,7 @@
 import React from "react";
 import {
   AlertDialog,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogTitle,
@@ -14,10 +15,14 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   icon: LucideIcon;
-  tone: DialogTone;
+  tone?: DialogTone;
   title: string;
   description: string;
-  points: string[];
+  points?: string[];
+  cancelLabel?: string;
+  // Optional middle choice, shown between cancel and confirm
+  secondaryLabel?: string;
+  onSecondary?: () => void;
   confirmLabel: string;
   pendingLabel: string;
   isPending: boolean;
@@ -43,23 +48,31 @@ export default function ConfirmActionDialog(props: Props) {
             <AlertDialogDescription>{props.description}</AlertDialogDescription>
           </div>
         </div>
-        <ul className="flex flex-col gap-2 px-6 py-5 text-[13px] text-muted-foreground">
-          {props.points.map((p) => (
-            <li key={p} className="flex gap-2">
-              <span className="mt-[7px] size-1 shrink-0 rounded-full bg-muted-foreground" />
-              {p}
-            </li>
-          ))}
-        </ul>
-        <div className="flex items-center justify-end gap-2 border-t px-6 py-4">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={isPending}
-            onClick={() => onOpenChange(false)}
-          >
-            Cancel
-          </Button>
+        {props.points && (
+          <ul className="flex flex-col gap-2 border-b px-6 py-5 text-[13px] text-muted-foreground">
+            {props.points.map((p) => (
+              <li key={p} className="flex gap-2">
+                <span className="mt-[7px] size-1 shrink-0 rounded-full bg-muted-foreground" />
+                {p}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex flex-wrap items-center justify-end gap-2 px-6 py-4">
+          {/* Radix moves focus into the dialog through this component */}
+          <AlertDialogCancel className="mt-0" disabled={isPending}>
+            {props.cancelLabel ?? "Cancel"}
+          </AlertDialogCancel>
+          {props.secondaryLabel && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isPending}
+              onClick={props.onSecondary}
+            >
+              {props.secondaryLabel}
+            </Button>
+          )}
           <Button type="button" disabled={isPending} onClick={props.onConfirm}>
             {isPending && <Loader2Icon className="animate-spin" />}
             {isPending ? props.pendingLabel : props.confirmLabel}

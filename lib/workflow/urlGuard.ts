@@ -8,6 +8,13 @@ export function isGuardActive(): boolean {
   return process.env.NODE_ENV === "production";
 }
 
+// People type "example.com" without a scheme: open it as https. Anything else
+// (file:, data:, plain text) is returned as it is, for getUrlError() to judge.
+export function withHttps(rawUrl: string): string {
+  const url = rawUrl.trim();
+  return /^[\w-]+(\.[\w-]+)+(:\d+)?([/?#]|$)/.test(url) ? `https://${url}` : url;
+}
+
 // Per-hostname results, used when a browser page checks every request it
 // makes (dozens of subresources per page): avoids one DNS lookup per request.
 const HOST_CACHE_TTL_MS = 30_000;

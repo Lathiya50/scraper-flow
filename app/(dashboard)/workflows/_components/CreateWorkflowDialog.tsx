@@ -1,5 +1,5 @@
 "use client";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Loader2, PlusIcon, WorkflowIcon } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -41,9 +41,12 @@ function CreateWorkflowDialog(props: CreateWorkflowDialogProps) {
   const [open, setOpen] = useState(false);
   const form = useForm<createWorkflowSchemaType>({
     resolver: zodResolver(createWorkflowSchema),
-    defaultValues: {},
+    defaultValues: { name: "", description: "" },
   });
 
+  // Set at once, unlike isPending: stops a second submit before the button is
+  // disabled, which would end in a false "already exists" error
+  const submitting = useRef(false);
   const { mutate, isPending } = useMutation({
     mutationFn: CreateWorkFlow,
     onSuccess: (result) => {
@@ -61,10 +64,15 @@ function CreateWorkflowDialog(props: CreateWorkflowDialogProps) {
         id: "create-workflow-success",
       });
     },
+    onSettled: () => {
+      submitting.current = false;
+    },
   });
   const onSubmit = useCallback(
     (values: createWorkflowSchemaType) => {
-      toast.loading("Creating workflow...", {
+      if (submitting.current) return;
+      submitting.current = true;
+      toast.loading("Creating workflow…", {
         id: "create-workflow-success",
       });
       mutate(values);
@@ -80,7 +88,8 @@ function CreateWorkflowDialog(props: CreateWorkflowDialogProps) {
       }}
     >
       <DialogTrigger asChild>
-        <Button>
+        {/* Wraps when the browser's text size is very large */}
+        <Button className="h-auto min-h-9 max-w-full whitespace-normal coarse:min-h-10">
           <PlusIcon strokeWidth={1.5} />
           {triggerText ?? "Create workflow"}
         </Button>
@@ -88,7 +97,6 @@ function CreateWorkflowDialog(props: CreateWorkflowDialogProps) {
       <DialogContent className="px-0">
         <CustomDialogHeader
           icon={WorkflowIcon}
-          tone="purple"
           title="Create workflow"
           subtitle="Name it, then build the steps in the editor"
         />
@@ -152,7 +160,7 @@ function CreateWorkflowDialog(props: CreateWorkflowDialogProps) {
                 </DialogClose>
                 <Button type="submit" disabled={isPending}>
                   {isPending && <Loader2 className="animate-spin" />}
-                  {isPending ? "Creating" : "Create and open editor"}
+                  {isPending ? "Creating…" : "Create and open editor"}
                 </Button>
               </DialogActions>
             </form>

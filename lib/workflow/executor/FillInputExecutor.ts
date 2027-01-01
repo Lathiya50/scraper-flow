@@ -1,5 +1,6 @@
 import { ExecutionEnvironment } from "@/types/executor";
 import { FillInputTask } from "../task/FillInput";
+import { type Page as PageCore } from "puppeteer-core";
 
 export async function FillInputExecutor(
   environment: ExecutionEnvironment<typeof FillInputTask>
@@ -20,6 +21,10 @@ export async function FillInputExecutor(
       environment.log.error("No page found");
       return false;
     }
+    // Select what the field already holds so typing replaces it
+    await (page as PageCore).$eval(selector, (el) =>
+      (el as HTMLInputElement).select?.()
+    );
     await page.type(selector, value);
     return true;
   } catch (e: any) {

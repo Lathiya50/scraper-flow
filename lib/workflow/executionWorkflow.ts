@@ -17,8 +17,9 @@ import { Edge } from "@xyflow/react";
 import { LogCollector } from "@/types/log";
 import { createLogCollector } from "../log";
 
-import { checkAndReserveWorkflowCredits } from "./creditCheck";
 import { markExecutionFailed } from "./failExecution";
+import { reserveRun, settleRun, startStep } from "./runLifecycle";
+import { inputsToStore, logsToStore, outputsToStore } from "./stepStorage";
 import { getCredentialValue } from "../credential/getCredentialValue";
 
 export async function ExecutionWorkflow(executionId: string) {
@@ -52,14 +53,10 @@ async function runExecution(executionId: string) {
     phases: {},
   };
 
-  await initializeWorkflowExecution(executionId, execution.workflowId);
-  await initializePhaseStatused(execution);
-
   let executionFailed = false;
-  let creditsConsumed = 0;
 
-  // Calculate total credits required for this run from the phases it will
-  // execute: workflow.creditsCost is 0 for drafts and can be stale
+  // From the phases this run will execute: workflow.creditsCost is 0 for drafts
+  // and can be stale
   const totalCreditsRequired = execution.phases.reduce(
     (sum, phase) => {
       const node = JSON.parse(phase.node) as AppNode;
@@ -68,29 +65,24 @@ async function runExecution(executionId: string) {
     0
   );
 
-  const creditsCheck = await checkAndReserveWorkflowCredits(
+  const reservation = await reserveRun(
+    executionId,
     execution.userId,
-    execution.workflowId,
     totalCreditsRequired
   );
+  // Already started or ended elsewhere: nothing to run or to fail here
+  if (reservation === "not_pending") return;
 
-  if (!creditsCheck.success) {
-    const logCollector = createLogCollector();
-    logCollector.error(
-      `Insufficient credits to run workflow. Required: ${totalCreditsRequired}, Available: ${
-        creditsCheck.userCredits || 0
-      }`
-    );
+  await initializeWorkflowExecution(executionId, execution.workflowId);
+  await initializePhaseStatused(execution);
 
-    // Fail the execution, its phases (none will run) and lastRunStatus
+  if (reservation === "insufficient_credits") {
     await markExecutionFailed(executionId);
     if (execution.phases[0]) {
       await prisma.executionLog.create({
         data: {
           executionPhaseId: execution.phases[0].id,
-          message: `Workflow execution failed - insufficient credits (Required: ${totalCreditsRequired}, Available: ${
-            creditsCheck.userCredits || 0
-          })`,
+          message: `The run did not start and was not charged: it needs ${totalCreditsRequired} credits, more than you have left`,
           logLevel: "error",
           timestamp: new Date(),
         },
@@ -123,14 +115,13 @@ async function runExecution(executionId: string) {
       ) {
         break;
       }
-      const phaseExecution = await execitopnWorkflowPhase(
+      const success = await execitopnWorkflowPhase(
         phase,
         environment,
         edges,
         execution.userId
       );
-      creditsConsumed += phaseExecution.creditsConsumed;
-      if (!phaseExecution.success) {
+      if (!success) {
         executionFailed = true;
         break;
       }
@@ -142,26 +133,17 @@ async function runExecution(executionId: string) {
     // An unexpected error (DB, executor throw) must not leave the execution RUNNING
     console.error(`Workflow execution ${executionId} crashed:`, error);
     executionFailed = true;
-    // The phase that threw must not stay RUNNING forever
-    await prisma.executionPhase
-      .updateMany({
-        where: {
-          workflowExecutionId: executionId,
-          status: ExecutionPhaseStatus.RUNNING,
-        },
-        data: { status: ExecutionPhaseStatus.FAILED, completedAt: new Date() },
-      })
-      .catch((err) => console.error("Failed to mark phase as failed:", err));
   } finally {
     // Always close the browser, even when a phase threw
     await cleanupEnvironment(environment);
   }
 
-  await finalizeWorkflowExecution(
+  // Does nothing if the run was ended meanwhile (time limit, workflow deleted)
+  await settleRun(
     executionId,
-    execution.workflowId,
-    executionFailed,
-    creditsConsumed
+    executionFailed
+      ? WorkflowExecutionStatus.FAILED
+      : WorkflowExecutionStatus.COMPLETED
   );
 
   try {
@@ -176,13 +158,6 @@ async function initializeWorkflowExecution(
   executionId: string,
   workflowId: string
 ) {
-  await prisma.workflowExecution.update({
-    where: { id: executionId },
-    data: {
-      startedAt: new Date(),
-      status: WorkflowExecutionStatus.RUNNING,
-    },
-  });
   await prisma.workflow.update({
     where: { id: workflowId },
     data: {
@@ -205,36 +180,6 @@ async function initializePhaseStatused(execution: any) {
     data: { status: ExecutionPhaseStatus.PENDING },
   });
 }
-async function finalizeWorkflowExecution(
-  executionId: string,
-  workflowId: string,
-  executionFailed: boolean,
-  creditsConsumed: number
-) {
-  const finalStatus = executionFailed
-    ? WorkflowExecutionStatus.FAILED
-    : WorkflowExecutionStatus.COMPLETED;
-
-  await prisma.workflowExecution.update({
-    where: { id: executionId },
-    data: {
-      status: finalStatus,
-      completedAt: new Date(),
-      creditsConsumed,
-    },
-  });
-
-  await prisma.workflow
-    .update({
-      where: { id: workflowId, lastRunId: executionId },
-      data: {
-        lastRunStatus: finalStatus,
-      },
-    })
-    .catch((err) => {
-      // The workflow was deleted before the execution completed
-    });
-}
 
 async function execitopnWorkflowPhase(
   phase: ExecutionPhase,
@@ -242,71 +187,59 @@ async function execitopnWorkflowPhase(
   edges: Edge[],
   userId: string
 ) {
-  let logCollector = createLogCollector();
-  const startedAt = new Date();
+  const logCollector = createLogCollector();
   const node = JSON.parse(phase.node) as AppNode;
   await setupEnvironmentForPhase(node, environment, edges, userId);
-  await prisma.executionPhase.update({
-    where: { id: phase.id },
-    data: {
-      status: ExecutionPhaseStatus.RUNNING,
-      startedAt,
-      inputs: JSON.stringify(redactCredentialInputs(node, environment)),
-    },
-  });
-
   const creditsRequired = TaskRegistry[node.data.type].credits;
+  const started = await startStep(
+    phase.workflowExecutionId,
+    phase.id,
+    creditsRequired,
+    inputsToStore(redactCredentialInputs(node, environment))
+  );
+  if (!started) return false;
   console.log(`Running task ${node.data.type} with ${creditsRequired} credits`);
-  let success = await decrementCredits(userId, creditsRequired, logCollector);
-  const creditsConsumed = success ? creditsRequired : 0;
+  logCollector.info(
+    `This step uses ${creditsRequired} ${creditsRequired === 1 ? "credit" : "credits"}`
+  );
 
-  if (success) {
-    success = await executePhase(phase, node, environment, logCollector);
-  }
-
-  const outputs = environment.phases[node.id].outputs;
-
+  const success = await executePhase(phase, node, environment, logCollector);
   await finalizePhase(
     phase.id,
     success,
-    outputs,
-    logCollector,
-    creditsConsumed
+    environment.phases[node.id].outputs,
+    logCollector
   );
-
-  return { success, creditsConsumed };
+  return success;
 }
 
 async function finalizePhase(
   phaseId: string,
   success: boolean,
   outputs: any,
-  logCollector: LogCollector,
-  creditsConsumed: number
+  logCollector: LogCollector
 ) {
   const status = success
     ? ExecutionPhaseStatus.COMPLETED
     : ExecutionPhaseStatus.FAILED;
 
-  const serializableOutputs = filterSerializableOutputs(outputs);
+  const { json, messages } = outputsToStore(filterSerializableOutputs(outputs));
+  messages.forEach((message) => logCollector.warning(message));
 
   await prisma.executionPhase.update({
     where: { id: phaseId },
     data: {
       status,
       completedAt: new Date(),
-      outputs: JSON.stringify(serializableOutputs),
-      creditsConsumed,
+      outputs: json,
       logs: {
         createMany: {
-          data: logCollector.getAll().map((log) => ({
-            message: log.message,
-            logLevel: log.level,
-            timestamp: log.timestamp,
-          })),
+          data: logsToStore(logCollector.getAll()),
         },
       },
     },
+    // Otherwise the whole row, outputs included, is sent back
+    select: { id: true },
   });
 }
 
@@ -447,47 +380,5 @@ async function cleanupEnvironment(environment: Environment) {
     await environment.browser.close().catch((err) => {
       console.error("cannot closing browser", err);
     });
-  }
-}
-
-async function decrementCredits(
-  userId: string,
-  amount: number,
-  logCollector: LogCollector
-) {
-  try {
-    // Check and decrement in one conditional UPDATE so concurrent executions
-    // cannot both pass a stale balance check and drive the balance negative
-    const result = await prisma.userBalance.updateMany({
-      where: { userId, credits: { gte: amount } },
-      data: {
-        credits: {
-          decrement: amount,
-        },
-      },
-    });
-
-    if (result.count === 0) {
-      const balance = await prisma.userBalance.findUnique({
-        where: { userId },
-        select: { credits: true },
-      });
-      logCollector.error(
-        balance
-          ? `Insufficient credits. Available: ${balance.credits}, Required: ${amount}`
-          : `User balance record not found. Credits required: ${amount}`
-      );
-      return false;
-    }
-
-    logCollector.info(`Successfully deducted ${amount} credits.`);
-    return true;
-  } catch (error) {
-    logCollector.error(
-      `Failed to process credits: ${
-        error instanceof Error ? error.message : "Unknown error"
-      }`
-    );
-    return false;
   }
 }

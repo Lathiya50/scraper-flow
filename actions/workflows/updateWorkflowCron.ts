@@ -17,6 +17,11 @@ export async function UpdateWorkflowCron({
     throw new Error("User not found");
   }
 
+  // The declared type is not checked at runtime: any value can be posted here
+  if (typeof cron !== "string" || cron.length > 100) {
+    throw new Error("Invalid schedule format");
+  }
+
   const parsedSchedule = parseWorkflowSchedule(cron);
 
   if (!parsedSchedule.isValid || !parsedSchedule.nextRunDate) {

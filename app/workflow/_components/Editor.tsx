@@ -9,6 +9,7 @@ import { FlowValidationContextProvider } from "@/components/context/FlowValidati
 import { WorkflowStatus } from "@/types/workflow";
 import { LiveExecutionProvider } from "@/components/context/LiveExecutionContext";
 import { FlowReadOnlyProvider } from "@/components/context/FlowReadOnlyContext";
+import { UnsavedChangesProvider } from "@/components/context/UnsavedChangesContext";
 
 interface Props {
   workflow: Workflow;
@@ -20,6 +21,11 @@ export default function Editor({ workflow }: Props) {
     <FlowValidationContextProvider>
       <LiveExecutionProvider>
       <ReactFlowProvider>
+      <UnsavedChangesProvider
+        workflowId={workflow.id}
+        definition={workflow.definition}
+        readOnly={isPublished}
+      >
         <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
           <Topbar
             title={workflow.name}
@@ -27,12 +33,13 @@ export default function Editor({ workflow }: Props) {
             workflowId={workflow.id}
             isPublished={isPublished}
           />
-          <section className="flex min-h-0 flex-1 overflow-hidden">
+          <section className="relative flex min-h-0 flex-1 overflow-hidden">
             {/* Published workflows are read-only: nothing to drag in */}
             {!isPublished && <TaskMenu />}
             <FlowEditor workflow={workflow} isPublished={isPublished} />
           </section>
         </div>
+      </UnsavedChangesProvider>
       </ReactFlowProvider>
       </LiveExecutionProvider>
     </FlowValidationContextProvider>

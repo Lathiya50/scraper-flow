@@ -52,6 +52,11 @@ export async function ReadPropertyFromJsonExecutor(
 // Helper function to get nested properties using dot notation
 function getNestedProperty(obj: any, path: string): any {
   return path.split(".").reduce((current, key) => {
-    return current && typeof current === "object" ? current[key] : undefined;
+    // Own properties only: "toString" etc. are not in the JSON
+    return current &&
+      typeof current === "object" &&
+      Object.prototype.hasOwnProperty.call(current, key)
+      ? current[key]
+      : undefined;
   }, obj);
 }

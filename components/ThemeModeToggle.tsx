@@ -17,7 +17,7 @@ export function ThemeModeToggle() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="text-muted-foreground">
+        <Button variant="ghost" size="icon" className="text-muted-foreground coarse:size-10">
           <Sun className="h-4 w-4 scale-100 transition-[transform,opacity] dark:scale-0 dark:opacity-0" strokeWidth={1.5} />
           <Moon className="absolute h-4 w-4 scale-0 opacity-0 transition-[transform,opacity] dark:scale-100 dark:opacity-100" strokeWidth={1.5} />
           <span className="sr-only">Toggle theme</span>

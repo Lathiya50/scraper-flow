@@ -1,6 +1,6 @@
-import type { Browser, Page } from "puppeteer";
+import type { Page } from "puppeteer";
 import type {
-  Browser as BrowserCore,
+  CDPSession,
   HTTPRequest,
   Page as PageCore,
 } from "puppeteer-core";
@@ -8,16 +8,15 @@ import { getUrlError, isGuardActive } from "./urlGuard";
 
 // Checking only the typed URL is not enough: Chromium follows redirects and
 // loads subresources/fetch/XHR itself, so every page request is intercepted
-// and run through getUrlError. Residual risk: Chromium resolves DNS after our
-// check (DNS rebinding), and service-worker or early popup requests are unseen.
+// and run through getUrlError. What interception misses (DNS answers that change
+// after the check, WebSockets) is stopped by browserProxy.ts.
 
 const ALLOWED_SCHEMES = new Set(["data:", "blob:", "about:"]);
 const guardedPages = new WeakMap<object, Promise<void>>();
-const guardedBrowsers = new WeakSet<object>();
 const pagesWithListener = new WeakSet<object>();
 
 type AnyPage = Page | PageCore;
-type AnyBrowser = Browser | BrowserCore;
+type ChildSession = CDPSession & { parentSession(): CDPSession | undefined };
 
 async function checkRequestUrl(rawUrl: string): Promise<string | null> {
   let protocol: string;
@@ -78,20 +77,55 @@ async function enableGuard(page: PageCore): Promise<void> {
   // answered by a service worker
   await page.setBypassServiceWorker(true);
   await page.setRequestInterception(true);
+  await blockPopups(page);
 }
 
-// Pages opened by the site itself (window.open, target=_blank) are new
-// targets that the first page's interception does not cover.
-export function guardBrowser(browser: AnyBrowser): void {
-  if (!isGuardActive()) return;
-  if (guardedBrowsers.has(browser)) return;
-  guardedBrowsers.add(browser);
-  (browser as BrowserCore).on("targetcreated", async (target) => {
-    try {
-      const page = await target.page();
-      if (page) await guardPage(page);
-    } catch (e) {
-      console.warn("[pageGuard] could not guard new page:", e);
-    }
+// Pages opened by the site itself (window.open, target=_blank) are new tabs
+// that the page's own interception does not cover, and puppeteer reports them
+// only once they are loading. No task uses them, and workflows only ever use
+// the guarded page, so any later tab is a popup: refuse all its requests.
+// Chromium starts a new tab paused and puppeteer resumes it right away; that
+// is held back here until the page inside the tab has been dealt with.
+async function blockPopups(page: PageCore): Promise<void> {
+  const client = await page.createCDPSession();
+  const connection = client.connection();
+  await client.detach();
+  if (!connection) throw new Error("Browser connection closed");
+  connection.on("sessionattached", (tab: CDPSession) => {
+    // Frames and workers of the guarded page have a parent session; a new tab
+    // has none (puppeteer then returns the session itself). Public at runtime,
+    // but left out of puppeteer's types.
+    if ((tab as ChildSession).parentSession() !== tab) return;
+    const send = tab.send.bind(tab);
+    let resumeTab = () => {};
+    const mayResume = new Promise<void>((resolve) => (resumeTab = resolve));
+    tab.send = async (method, ...args) => {
+      if (method === "Runtime.runIfWaitingForDebugger") await mayResume;
+      return send(method, ...args);
+    };
+    tab.on("Target.attachedToTarget", ({ sessionId, targetInfo }) => {
+      const popup = connection.session(sessionId);
+      if (!popup) return;
+      console.warn("[pageGuard] blocked a popup");
+      if (!targetInfo.canAccessOpener) {
+        // noopener and target=_blank: the first request would leave before
+        // interception is on, so the tab is closed without ever being resumed
+        connection
+          .send("Target.closeTarget", { targetId: targetInfo.targetId })
+          .catch(() => {});
+        return;
+      }
+      // The page that called window.open() hangs until the tab is resumed
+      popup.on("Fetch.requestPaused", ({ requestId }) => {
+        popup
+          .send("Fetch.failRequest", {
+            requestId,
+            errorReason: "BlockedByClient",
+          })
+          .catch(() => {}); // the popup closed meanwhile
+      });
+      popup.send("Fetch.enable").catch(() => {});
+      resumeTab();
+    });
   });
 }

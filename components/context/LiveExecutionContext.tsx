@@ -124,9 +124,13 @@ export function LiveExecutionProvider({
         // ignore malformed phase node
       }
     }
-    // A failed run stops early: phases that never started stay "queued",
-    // which would look like they are still waiting, so drop them.
-    if (executionStatus === WorkflowExecutionStatus.FAILED) {
+    // A run can end with phases that never started (it failed, or a condition
+    // skipped them). They stay "queued", which would look like they are still
+    // waiting, so drop them.
+    if (
+      executionStatus === WorkflowExecutionStatus.FAILED ||
+      executionStatus === WorkflowExecutionStatus.COMPLETED
+    ) {
       for (const id of Object.keys(map)) {
         if (map[id] === "queued") delete map[id];
       }

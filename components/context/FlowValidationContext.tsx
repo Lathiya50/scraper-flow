@@ -12,6 +12,8 @@ type FlowValidationContextType = {
   invalidInputs: AppNodeMissingInputs[];
   setInvalidInputs: Dispatch<SetStateAction<AppNodeMissingInputs[]>>;
   clearErrors: () => void;
+  // Drop the error of one input once it gets a value or a connection
+  clearInputError: (nodeId: string, inputName: string) => void;
 };
 
 export const FlowValidationContext =
@@ -32,11 +34,27 @@ export function FlowValidationContextProvider({
     setInvalidInputs((prev) => (prev.length === 0 ? prev : []));
   }, []);
 
+  const clearInputError = useCallback((nodeId: string, inputName: string) => {
+    setInvalidInputs((prev) => {
+      const isInvalid = prev.some(
+        (n) => n.nodeId === nodeId && n.inputs.includes(inputName)
+      );
+      if (!isInvalid) return prev;
+      return prev
+        .map((n) =>
+          n.nodeId === nodeId
+            ? { ...n, inputs: n.inputs.filter((i) => i !== inputName) }
+            : n
+        )
+        .filter((n) => n.inputs.length > 0);
+    });
+  }, []);
+
   // A stable value: every node reads this context, so a new object on each
   // provider render would re-render the whole canvas
   const value = useMemo(
-    () => ({ invalidInputs, setInvalidInputs, clearErrors }),
-    [invalidInputs, clearErrors]
+    () => ({ invalidInputs, setInvalidInputs, clearErrors, clearInputError }),
+    [invalidInputs, clearErrors, clearInputError]
   );
 
   return (

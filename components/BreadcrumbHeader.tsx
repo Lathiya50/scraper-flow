@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React from "react";
 import {
@@ -16,7 +17,7 @@ function BreadcrumbHeader() {
   const segments = pathName.split("/").filter(Boolean);
   const paths = segments[0] === "home" ? segments : ["home", ...segments];
   return (
-    <div className="flex items-center flex-start">
+    <div className="flex min-w-0 items-center flex-start">
       <MobileSidebar />
       <Breadcrumb>
         <BreadcrumbList>
@@ -24,14 +25,21 @@ function BreadcrumbHeader() {
             <React.Fragment key={index}>
               <BreadcrumbItem>
                 <BreadcrumbLink
+                  asChild
                   className={
                     index === paths.length - 1
-                      ? "capitalize text-foreground"
-                      : "capitalize"
+                      ? "capitalize text-foreground coarse:py-2.5"
+                      : "capitalize coarse:py-2.5"
                   }
-                  href={`/${path}`}
                 >
-                  {path}
+                  <Link
+                    href={`/${path}`}
+                    aria-current={
+                      index === paths.length - 1 ? "page" : undefined
+                    }
+                  >
+                    {path}
+                  </Link>
                 </BreadcrumbLink>
               </BreadcrumbItem>
               {index !== paths.length - 1 && <BreadcrumbSeparator />}

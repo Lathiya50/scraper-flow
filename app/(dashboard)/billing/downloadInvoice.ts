@@ -16,7 +16,7 @@ export const DownloadInvoice = async (id: string) => {
   }
   const session = await stripe.checkout.sessions.retrieve(purchase.stripeId);
   if (!session.invoice) {
-    throw new Error("Invoice not found");
+    return null;
   }
   const invoice = await stripe.invoices.retrieve(session.invoice as string);
   return invoice?.hosted_invoice_url;

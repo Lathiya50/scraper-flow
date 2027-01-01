@@ -33,6 +33,13 @@ function PeriodSelector({
 }) {
   const searchParams = useSearchParams();
   const router = useRouter();
+  // A month from the URL can lie outside the listed years; without its own
+  // item the trigger would be blank
+  const options = periods.some(
+    (p) => p.month === selectedPeriod.month && p.year === selectedPeriod.year
+  )
+    ? periods
+    : [selectedPeriod, ...periods];
   return (
     <Select
       value={`${selectedPeriod.month}-${selectedPeriod.year}`}
@@ -44,11 +51,11 @@ function PeriodSelector({
         router.push(`?${params.toString()}`);
       }}
     >
-      <SelectTrigger className="w-[180px] bg-card">
+      <SelectTrigger aria-label="Month" className="w-[11.25rem] bg-card">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {periods.map((period) => (
+        {options.map((period) => (
           <SelectItem
             key={`${period.month}-${period.year}`}
             value={`${period.month}-${period.year}`}

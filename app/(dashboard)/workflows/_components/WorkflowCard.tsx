@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -27,6 +27,8 @@ import { workflowRowGrid } from "./workflowRowGrid";
 
 export type WorkflowWithRunCount = Workflow & {
   _count: { executionLogs: number };
+  // Scheduled runs are being skipped until the user has more credits
+  scheduleLacksCredits: boolean;
 };
 
 interface WorkflowCardProps {
@@ -46,17 +48,17 @@ function WorkflowCard(props: WorkflowCardProps) {
       <div className="flex min-w-0 items-start gap-3">
         <TaskIcons definition={workflow.definition} />
         <div className="flex min-w-0 flex-col gap-0.5">
-          <div className="flex min-w-0 items-center gap-1">
+          <div className="flex min-w-0 items-center gap-1 coarse:-mt-1.5">
             <Link
               href={`/workflow/editor/${workflow.id}`}
-              className="truncate rounded-sm text-sm font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="truncate rounded-sm text-sm font-medium coarse:py-2.5 text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {workflow.name}
             </Link>
             <DuplicateCreateWorkflowDialog workflowId={workflow.id} />
           </div>
           {workflow.description && (
-            <p className="line-clamp-2 text-[13px] leading-5 text-muted-foreground">
+            <p className="line-clamp-2 break-words text-[13px] leading-5 text-muted-foreground">
               {workflow.description}
             </p>
           )}
@@ -75,11 +77,12 @@ function WorkflowCard(props: WorkflowCardProps) {
 
       <LastRunDetails workflow={workflow} />
 
-      <div className="flex items-center gap-2 lg:justify-end">
+      <div className="flex flex-wrap items-center gap-2 xl:justify-end">
         {!isDraft && <RunBtn workflowId={workflow.id} />}
         <Link
           href={`/workflow/editor/${workflow.id}`}
-          className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }),
+            "coarse:h-10")}
         >
           <PencilIcon strokeWidth={1.5} className="text-muted-foreground" />
           Edit
@@ -121,12 +124,12 @@ function getTaskTypes(definition: string | null | undefined): TaskType[] {
 
 function TaskIcons({ definition }: { definition: string }) {
   const types = useMemo(() => getTaskTypes(definition), [definition]);
-  // Fixed width so every workflow name starts on the same line
-  if (types.length === 0) return <div className="w-[92px] shrink-0" />;
+  // On the desktop grid, a fixed width so every workflow name starts on the same line
+  if (types.length === 0) return <div className="hidden w-[92px] shrink-0 xl:block" />;
   const shown = types.slice(0, MAX_TASK_ICONS);
   const extra = types.length - shown.length;
   return (
-    <div className="flex w-[92px] shrink-0 items-center">
+    <div className="flex shrink-0 xl:w-[92px] items-center">
       {shown.map((type, i) => {
         const task = TaskRegistry[type];
         const Icon = task.icon;
@@ -180,6 +183,7 @@ function WorkflowActions({
   workflowId: string;
 }) {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   return (
     <>
       <DeleteWorkflowDialog
@@ -187,14 +191,16 @@ function WorkflowActions({
         setOpen={setShowDeleteDialog}
         workflowName={workflowName}
         workflowId={workflowId}
+        returnFocusRef={menuButtonRef}
       />
       <DropdownMenu modal={false}>
         <TooltipWrapper content="More actions">
           <DropdownMenuTrigger asChild>
             <Button
+              ref={menuButtonRef}
               variant={"ghost"}
               size="icon"
-              className="h-8 w-8 text-muted-foreground"
+              className="h-8 w-8 text-muted-foreground coarse:size-10"
               aria-label="More actions"
             >
               <MoreHorizontalIcon strokeWidth={1.5} />
@@ -230,7 +236,7 @@ function ScheduleSection({
   if (isDraft) {
     return (
       <TooltipWrapper content="Publish the workflow to schedule it">
-        <p className="hidden w-fit text-[13px] text-muted-foreground lg:block">
+        <p className="hidden w-fit text-[13px] text-muted-foreground xl:block">
           Draft, publish to schedule
         </p>
       </TooltipWrapper>
@@ -238,11 +244,7 @@ function ScheduleSection({
   }
   return (
     <div className="flex min-w-0 flex-col items-start gap-0.5">
-      <SchedulerDialog
-        workflowId={workflowId}
-        cron={cron}
-        key={`${cron}-${workflowId}`}
-      />
+      <SchedulerDialog workflowId={workflowId} cron={cron} />
       <TooltipWrapper content="Credit consumption for full run">
         <span className="text-xs text-muted-foreground">
           {readable && <>{readable} · </>}
@@ -275,15 +277,15 @@ function formatRunCount(count: number) {
 function RunCount({ count }: { count: number }) {
   return (
     <>
-      {/* Stacked layout (below lg): compact label, hidden when never run */}
+      {/* Stacked layout (below xl): compact label, hidden when never run */}
       {count > 0 && (
-        <p className="font-mono text-xs tabular-nums text-muted-foreground lg:hidden">
+        <p className="font-mono text-xs tabular-nums text-muted-foreground xl:hidden">
           {formatRunCount(count)}
         </p>
       )}
       <span
         className={cn(
-          "hidden text-right font-mono text-[13px] tabular-nums lg:block",
+          "hidden text-right font-mono text-[13px] tabular-nums xl:block",
           count > 0 ? "text-foreground" : "text-muted-foreground"
         )}
       >
@@ -330,7 +332,7 @@ function LastRunDetails({ workflow }: { workflow: WorkflowWithRunCount }) {
               ? `/workflow/runs/${workflow.id}/${lastRunId}`
               : `/workflow/runs/${workflow.id}`
           }
-          className="group/last flex w-fit flex-col gap-0.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="group/last flex w-fit coarse:py-1 flex-col gap-0.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="inline-flex items-center gap-2 text-[13px] text-foreground group-hover/last:underline">
             <span
@@ -355,12 +357,12 @@ function LastRunDetails({ workflow }: { workflow: WorkflowWithRunCount }) {
       ) : (
         !hasRuns && <p>No runs yet</p>
       )}
-      {!isDraft && nextRunAt && (
+      {workflow.scheduleLacksCredits ? (
+        <p>Schedule paused, not enough credits</p>
+      ) : !isDraft && nextRunAt && (
         <p className="font-mono tabular-nums">
           Next {nextSchedule}{" "}
-          <span className="text-muted-foreground/70">
-            ({nextScheduleUTC} UTC)
-          </span>
+          <span className="whitespace-nowrap">({nextScheduleUTC} UTC)</span>
         </p>
       )}
     </div>

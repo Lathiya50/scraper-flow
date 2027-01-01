@@ -89,8 +89,9 @@ export default function SchedulerDialog(props: {
     onSuccess: () => {
       toast.success("Workflow scheduled successfully", { id: "cron" });
     },
-    onError: (error) => {
-      toast.error(error.message, { id: "cron" });
+    // Thrown messages are replaced by a generic one in production
+    onError: () => {
+      toast.error("Could not save the schedule, try again", { id: "cron" });
     },
   });
 
@@ -99,8 +100,8 @@ export default function SchedulerDialog(props: {
     onSuccess: () => {
       toast.success("Workflow updated successfully", { id: "cron" });
     },
-    onError: (error) => {
-      toast.error(error.message, { id: "cron" });
+    onError: () => {
+      toast.error("Could not remove the schedule, try again", { id: "cron" });
     },
   });
   const workflowHasSchedule = props.cron && props.cron.length > 0;
@@ -135,8 +136,8 @@ export default function SchedulerDialog(props: {
     }
   }, [scheduleType, updateIntervalSchedule]);
 
-  // Drop unsaved edits when the dialog closes, so reopening it shows the
-  // saved schedule again
+  // Drop unsaved edits when the dialog opens or closes, so it always starts
+  // from the saved schedule
   const resetForm = () => {
     const savedInterval = props.cron?.match(/^(\d+)([smhd])$/);
     const fields = savedInterval
@@ -150,16 +151,14 @@ export default function SchedulerDialog(props: {
 
   return (
     <Dialog
-      onOpenChange={(open) => {
-        if (!open) resetForm();
-      }}
+      onOpenChange={resetForm}
     >
       <DialogTrigger asChild>
         <Button
           variant="ghost"
           size="sm"
           className={cn(
-            "-ml-2 h-7 max-w-full gap-1.5 px-2 font-mono text-xs font-normal text-muted-foreground hover:text-foreground"
+            "-ml-2 h-7 coarse:h-10 max-w-full gap-1.5 px-2 font-mono text-xs font-normal text-muted-foreground hover:text-foreground"
           )}
           aria-label={
             workflowHasSchedule
@@ -188,7 +187,6 @@ export default function SchedulerDialog(props: {
       <DialogContent className="px-0">
         <CustomDialogHeader
           icon={CalendarClockIcon}
-          tone="blue"
           title="Schedule workflow"
           subtitle="Run this workflow automatically on an interval or a cron expression. All times are in UTC"
         />
@@ -243,7 +241,7 @@ export default function SchedulerDialog(props: {
                     if (intervalValue) setSchedule(`${intervalValue}${unit}`);
                   }}
                   aria-label="Interval unit"
-                  className="flex h-9 w-full rounded-lg border border-input bg-background px-3 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-9 w-full coarse:h-10 rounded-lg border border-input bg-background px-3 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <option value="m">Minutes</option>
                   <option value="h">Hours</option>
@@ -286,7 +284,10 @@ export default function SchedulerDialog(props: {
             >
               {validSchedule
                 ? readableSchedule
-                : invalidReason || "Invalid schedule format"}
+                : invalidReason ||
+                  (scheduleType === "interval"
+                    ? "Enter a whole number, 1 or more"
+                    : "Invalid cron expression, e.g. use */5 * * * *")}
             </div>
           ) : (
             <div className="rounded-lg border bg-secondary px-4 py-3 text-sm text-muted-foreground">
@@ -294,17 +295,17 @@ export default function SchedulerDialog(props: {
             </div>
           )}
         </div>
-        <DialogFooter className="items-center gap-2 border-t px-6 pt-4 sm:space-x-0">
+        <DialogFooter className="flex-row flex-wrap items-center justify-end gap-2 border-t px-6 pt-4 sm:space-x-0">
           {workflowHasSchedule && (
             <DialogClose asChild>
               <Button
                 variant={"ghost"}
-                className="text-destructive hover:bg-destructive/10 hover:text-destructive sm:mr-auto"
+                className="text-destructive hover:bg-destructive/10 hover:text-destructive max-sm:w-full max-sm:justify-start sm:mr-auto"
                 disabled={
                   mutation.isPending || removeScheduleMutation.isPending
                 }
                 onClick={() => {
-                  toast.loading("Removing schedule...", { id: "cron" });
+                  toast.loading("Removing schedule…", { id: "cron" });
                   removeScheduleMutation.mutate(props.workflowId);
                 }}
               >
@@ -320,7 +321,7 @@ export default function SchedulerDialog(props: {
             <Button
               disabled={mutation.isPending || !validSchedule}
               onClick={() => {
-                toast.loading("Saving schedule...", { id: "cron" });
+                toast.loading("Saving schedule…", { id: "cron" });
                 mutation.mutate({ id: props.workflowId, cron: schedule });
               }}
             >

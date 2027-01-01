@@ -13,10 +13,19 @@ import {
 } from "@/components/ui/table";
 import { DatesToDurationString } from "@/lib/helper/dates";
 import ExecutionStatusIndicator from "./ExecutionStatusIndicator";
-import { WorkflowExecutionStatus } from "@/types/workflow";
+import {
+  WorkflowExcetionTrigger,
+  WorkflowExecutionStatus,
+} from "@/types/workflow";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import RelativeTime from "./RelativeTime";
+
+const triggerLabels: Record<string, string> = {
+  [WorkflowExcetionTrigger.MANUAL]: "Triggered manually",
+  [WorkflowExcetionTrigger.CRON]: "Triggered by schedule",
+  [WorkflowExcetionTrigger.SCHEDULED]: "Triggered by schedule",
+};
 
 type InitialDataType = Awaited<ReturnType<typeof GetWorkflowExecutions>>;
 export default function ExecutionasTable({
@@ -36,12 +45,12 @@ export default function ExecutionasTable({
 
   return (
     <div className="overflow-hidden rounded-xl border bg-card">
-      <Table className="h-full">
+      <Table className="h-full max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead className="h-10 text-xs font-normal">Run</TableHead>
             <TableHead className="h-10 text-xs font-normal">Status</TableHead>
-            <TableHead className="h-10 text-right text-xs font-normal">
+            <TableHead className="h-10 text-right text-xs font-normal max-sm:hidden">
               Credits
             </TableHead>
             <TableHead className="h-10 text-right text-xs font-normal">
@@ -73,13 +82,12 @@ export default function ExecutionasTable({
                       // The link navigates by itself; don't also run the row's
                       // click (or hijack a cmd/ctrl-click into a new tab)
                       onClick={(e) => e.stopPropagation()}
-                      className="w-fit rounded-sm font-mono text-[13px] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="block w-fit max-w-[80px] min-[360px]:max-w-[96px] truncate rounded-sm font-mono sm:max-w-none text-[13px] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {execution.id}
                     </Link>
                     <span className="text-xs text-muted-foreground">
-                      Triggered{" "}
-                      <span className="lowercase">{execution.trigger}</span>
+                      {triggerLabels[execution.trigger] ?? "Triggered"}
                     </span>
                   </div>
                 </TableCell>
@@ -93,17 +101,19 @@ export default function ExecutionasTable({
                         {execution.status.toLowerCase()}
                       </span>
                     </div>
-                    <span className="pl-3.5 font-mono text-xs tabular-nums text-muted-foreground">
+                    <span className="whitespace-nowrap pl-3.5 font-mono text-xs tabular-nums text-muted-foreground">
                       {duration || "-"}
                     </span>
                   </div>
                 </TableCell>
-                <TableCell className="py-3 text-right font-mono text-[13px] tabular-nums">
-                  {execution.creditsConsumed}
+                <TableCell className="py-3 text-right font-mono text-[13px] tabular-nums max-sm:hidden">
+                  {execution.creditsConsumed.toLocaleString("en-US")}
                 </TableCell>
                 <TableCell className="py-3 text-right text-[13px] text-muted-foreground">
-                  {execution.startedAt && (
+                  {execution.startedAt ? (
                     <RelativeTime date={execution.startedAt} />
+                  ) : (
+                    "-"
                   )}
                 </TableCell>
               </TableRow>

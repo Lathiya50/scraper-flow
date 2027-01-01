@@ -1,5 +1,9 @@
 import { ExecutionEnvironment } from "@/types/executor";
 import { LoopTask } from "../task/Loop";
+import { getSizeError, MAX_TEXT_LENGTH } from "./limits";
+
+// Each log line is a database row
+const MAX_LOGGED_ITEMS = 20;
 
 export async function LoopExecutor(
   environment: ExecutionEnvironment<typeof LoopTask>
@@ -8,6 +12,12 @@ export async function LoopExecutor(
     const arrayData = environment.getInput("Array data");
     if (!arrayData) {
       environment.log.error("Array data is required");
+      return false;
+    }
+
+    const sizeError = getSizeError("Array data", arrayData, MAX_TEXT_LENGTH);
+    if (sizeError) {
+      environment.log.error(sizeError);
       return false;
     }
 
@@ -46,11 +56,13 @@ export async function LoopExecutor(
     for (let i = 0; i < parsedArray.length; i++) {
       const currentItem = parsedArray[i];
 
-      environment.log.info(
-        `Processing item ${i + 1}/${parsedArray.length}: ${JSON.stringify(
-          currentItem
-        )}`
-      );
+      if (i < MAX_LOGGED_ITEMS) {
+        environment.log.info(
+          `Processing item ${i + 1}/${parsedArray.length}: ${JSON.stringify(
+            currentItem
+          ).slice(0, 500)}`
+        );
+      }
       environment.setOutput(
         "Current item",
         typeof currentItem === "object"

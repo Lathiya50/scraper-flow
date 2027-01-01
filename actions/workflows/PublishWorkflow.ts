@@ -2,7 +2,11 @@
 
 import prisma from "@/lib/prisma";
 import { parseWorkflowSchedule } from "@/lib/cron/scheduleParser";
-import { FlowToExecutionPlan } from "@/lib/workflow/executionPlan";
+import {
+  FlowToExecutionPlan,
+  getPlanErrorMessage,
+  parseFlowDefinition,
+} from "@/lib/workflow/executionPlan";
 import { CalculateWorkflowCost } from "@/lib/workflow/helpers";
 import { WorkflowStatus } from "@/types/workflow";
 import { auth } from "@clerk/nextjs/server";
@@ -38,10 +42,12 @@ export async function PublishWorkflow({
       "Invalid workflow status. Only draft workflows can be published."
     );
   }
-  const flow = JSON.parse(flowDefinition);
+  const flow = parseFlowDefinition(flowDefinition);
   const result = FlowToExecutionPlan(flow.nodes, flow.edges);
   if (result.error) {
-    throw new Error(`Invalid flow configuration: ${result.error}`);
+    throw new Error(
+      `Invalid flow configuration: ${getPlanErrorMessage(result.error.type)}`
+    );
   }
 
   if (!result.executionPlan) {

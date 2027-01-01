@@ -21,6 +21,9 @@ interface Props {
   consequences: string[];
   isPending: boolean;
   onConfirm: () => void;
+  // The button that opened the dialog: focus goes back to it on close (the
+  // dialog has no trigger of its own, so Radix can't do this)
+  returnFocusRef: React.RefObject<HTMLElement>;
 }
 
 // Delete confirmation: type the exact name, then delete. Stays open while
@@ -33,6 +36,7 @@ export default function ConfirmDeleteDialog({
   consequences,
   isPending,
   onConfirm,
+  returnFocusRef,
 }: Props) {
   const [confirmText, setConfirmText] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -56,21 +60,27 @@ export default function ConfirmDeleteDialog({
           e.preventDefault();
           inputRef.current?.focus();
         }}
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          returnFocusRef.current?.focus();
+        }}
       >
-        <div className="flex items-start gap-3 border-b px-6 py-5">
+        <div className="flex min-w-0 items-start gap-3 border-b px-6 py-5">
           <DialogIconTile icon={TrashIcon} tone="red" />
           <div className="flex min-w-0 flex-col gap-1">
             <AlertDialogTitle className="leading-6">
               Delete {kind}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              <span className="font-medium text-foreground">{name}</span> will
+              <span className="font-medium text-foreground [overflow-wrap:anywhere]">
+                {name}
+              </span> will
               be deleted permanently. This cannot be undone
             </AlertDialogDescription>
           </div>
         </div>
         <form
-          className="flex flex-col gap-4 px-6 py-5"
+          className="flex min-w-0 flex-col gap-4 px-6 py-5"
           onSubmit={(e) => {
             e.preventDefault();
             if (matches && !isPending) onConfirm();
@@ -88,8 +98,11 @@ export default function ConfirmDeleteDialog({
           )}
           <label className="flex flex-col gap-2 text-[13px]">
             <span className="text-muted-foreground">
-              Type <span className="font-mono text-foreground">{name}</span> to
-              confirm
+              Type{" "}
+              <span className="font-mono text-foreground [overflow-wrap:anywhere]">
+                {name}
+              </span>{" "}
+              to confirm
             </span>
             <Input
               value={confirmText}

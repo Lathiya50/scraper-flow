@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import useExecutionPlan from "@/components/hooks/useExecutionPlan";
 import { Button } from "@/components/ui/button";
 import { useMutation } from "@tanstack/react-query";
@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { TaskRegistry } from "@/lib/workflow/task/registry";
 import ConfirmActionDialog from "@/components/ConfirmActionDialog";
+import { useUnsavedChanges } from "@/components/context/UnsavedChangesContext";
 
 export default function PublishBtn({ workflowId }: { workflowId: string }) {
   const generate = useExecutionPlan();
@@ -18,17 +19,29 @@ export default function PublishBtn({ workflowId }: { workflowId: string }) {
   const [credits, setCredits] = useState(0);
 
   const router = useRouter();
+  const unsaved = useUnsavedChanges();
+  // Set at once, unlike isPending: the second click of a double click would
+  // fail because the workflow is already published
+  const publishing = useRef(false);
   const mutation = useMutation({
     mutationFn: PublishWorkflow,
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
+      // Publishing stores the canvas too
+      unsaved?.markSaved(variables.flowDefinition);
       toast.success("Workflow published", { id: workflowId });
       setOpen(false);
       // Re-fetch the editor page so `isPublished` (and the topbar buttons)
       // reflect the new workflow status.
       router.refresh();
     },
-    onError: (error) => {
-      toast.error(error.message, { id: workflowId });
+    // Thrown messages are replaced by a generic one in production
+    onError: () => {
+      toast.error("Could not publish the workflow, try again", {
+        id: workflowId,
+      });
+    },
+    onSettled: () => {
+      publishing.current = false;
     },
   });
 
@@ -51,7 +64,7 @@ export default function PublishBtn({ workflowId }: { workflowId: string }) {
         }}
       >
         <UploadIcon size={14} strokeWidth={1.5} />
-        Publish
+        <span className="max-sm:sr-only">Publish</span>
       </Button>
       <ConfirmActionDialog
         open={open}
@@ -68,12 +81,14 @@ export default function PublishBtn({ workflowId }: { workflowId: string }) {
         confirmLabel="Publish"
         pendingLabel="Publishing"
         isPending={mutation.isPending}
-        onConfirm={() =>
+        onConfirm={() => {
+          if (publishing.current) return;
+          publishing.current = true;
           mutation.mutate({
             id: workflowId,
             flowDefinition: JSON.stringify(toObject()),
-          })
-        }
+          });
+        }}
       />
     </>
   );

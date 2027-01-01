@@ -11,7 +11,6 @@ import CreateCredentialDialog from "./_components/CreateCredentialDialog";
 import { format } from "date-fns";
 import DeleteCredentialDialog from "./_components/DeleteCredentialDialog";
 import { CredentialType } from "@/schema/credential";
-import { cn } from "@/lib/utils";
 import { CredentialListSkeleton } from "./_components/CredentialsSkeleton";
 
 function CredentialsPage() {
@@ -19,7 +18,7 @@ function CredentialsPage() {
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-medium tracking-tight">Credentials</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Credentials</h1>
           <p className="text-sm text-muted-foreground">
             Accounts and keys your workflows can use
           </p>
@@ -57,14 +56,11 @@ function getCredentialTypeLabel(type: string) {
 function getCredentialTypeIcon(type: string) {
   switch (type) {
     case CredentialType.SMTP_EMAIL:
-      return { icon: MailIcon, className: "text-red-600 dark:text-red-400" };
+      return MailIcon;
     case CredentialType.API_KEY:
-      return { icon: KeyIcon, className: "text-purple-600 dark:text-purple-400" };
+      return KeyIcon;
     default:
-      return {
-        icon: SettingsIcon,
-        className: "text-amber-600 dark:text-amber-400",
-      };
+      return SettingsIcon;
   }
 }
 
@@ -95,7 +91,9 @@ async function UserCredentials() {
   }
   return (
     <div className="overflow-hidden rounded-xl border bg-card">
-      <div className="hidden h-10 grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_36px] items-center gap-6 border-b px-5 text-xs text-muted-foreground md:grid">
+      {/* 48rem, not md: with large browser text the columns would squeeze out
+          the names, and rem follows that setting */}
+      <div className="hidden h-10 grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_36px] items-center gap-6 border-b px-5 text-xs text-muted-foreground [@media(min-width:48rem)]:grid">
         <span>Name</span>
         <span>Type</span>
         <span>Created</span>
@@ -104,19 +102,18 @@ async function UserCredentials() {
       <div className="divide-y">
         {credentials.map((credential) => {
           const type = credential.type || CredentialType.CUSTOM;
-          const { icon: TypeIcon, className: typeIconClassName } =
-            getCredentialTypeIcon(type);
+          const TypeIcon = getCredentialTypeIcon(type);
           return (
             <div
               key={credential.id}
-              className="flex min-h-14 items-center gap-6 px-5 py-3 md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_36px]"
+              className="flex min-h-14 items-center gap-6 px-5 py-3 [@media(min-width:48rem)]:grid [@media(min-width:48rem)]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_36px]"
             >
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 <TypeIcon
                   aria-hidden
                   size={16}
                   strokeWidth={1.5}
-                  className={cn("shrink-0", typeIconClassName)}
+                  className="shrink-0 text-muted-foreground"
                 />
                 <div className="flex min-w-0 flex-col">
                   <p className="truncate text-sm font-medium">{credential.name}</p>
@@ -127,10 +124,10 @@ async function UserCredentials() {
                   )}
                 </div>
               </div>
-              <span className="hidden text-sm text-muted-foreground md:block">
+              <span className="hidden text-sm text-muted-foreground [@media(min-width:48rem)]:block">
                 {getCredentialTypeLabel(type)}
               </span>
-              <span className="hidden font-mono text-xs tabular-nums text-muted-foreground md:block">
+              <span className="hidden font-mono text-xs tabular-nums text-muted-foreground [@media(min-width:48rem)]:block">
                 {format(credential.createdAt, "yyyy-MM-dd")}
               </span>
               <DeleteCredentialDialog name={credential.name} />

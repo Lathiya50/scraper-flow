@@ -2,7 +2,7 @@
 
 Build web scraping workflows by connecting tasks on a canvas, then run them on demand or on a schedule.
 
-[Live demo](https://scrape-flow-demo.vercel.app)
+[Live demo](https://scraper-flow.vercel.app)
 
 ![ScraperFlow workflow editor](docs/screenshots/editor.png)
 
@@ -95,8 +95,9 @@ Prerequisites:
 
    ```bash
    cp .env.example .env
-   openssl rand -hex 32   # run twice: once for API_SECRET, once for ENCRYPTION_SECRET
    ```
+
+   `API_SECRET` and `ENCRYPTION_SECRET` each need their own random value of 64 characters, using only 0-9 and a-f. A password generator can make them.
 
 3. Check the environment. This also runs automatically before `npm run dev` and `npm run build`.
 
@@ -133,10 +134,11 @@ All names are listed in `.env.example`.
 | --- | --- | --- |
 | `DATABASE_URL` | Yes | PostgreSQL connection string |
 | `NEXT_PUBLIC_APP_URL` | Yes | Public base URL of the app, e.g. `http://localhost:3000` |
-| `API_SECRET` | Yes | Secret for the cron and workflow execute API routes (`openssl rand -hex 32`) |
-| `ENCRYPTION_SECRET` | Yes | 64 hex characters used to encrypt credentials (`openssl rand -hex 32`) |
+| `API_SECRET` | Yes | Secret for the cron and workflow execute API routes. Use a long random value |
+| `ENCRYPTION_SECRET` | Yes | Used to encrypt credentials. A random value of 64 characters, using only 0-9 and a-f |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Yes | Clerk publishable key |
 | `CLERK_SECRET_KEY` | Yes | Clerk secret key |
+| `NEXT_PUBLIC_CLERK_PROXY_URL` | No | Only for Clerk live keys on a `*.vercel.app` address: your public URL followed by `/__clerk`. Set the same address as the proxy URL in Clerk |
 | `STRIPE_SECRET_KEY` | Production | Stripe secret key |
 | `STRIPE_WEBHOOK_SECRET` | Production | Stripe webhook signing secret (`whsec_...`) |
 | `STRIPE_SMALL_PACK_PRICE_ID` | Production | Stripe price ID of the small credit pack |

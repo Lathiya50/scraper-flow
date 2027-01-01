@@ -1,6 +1,9 @@
 import { ExecutionEnvironment } from "@/types/executor";
 import { ExtractTableDataTask } from "../task/ExtractTableData";
 import * as cheerio from "cheerio";
+import { getSizeError, MAX_HTML_LENGTH, runWithTimeLimit } from "./limits";
+
+const MAX_CELLS = 1_000_000;
 
 // Object keys for JSON rows: empty headers become column_N (1-based) and
 // repeated headers get a suffix (Price, Price_2, ...) so no column is lost
@@ -13,6 +16,45 @@ export function toUniqueKeys(headers: string[]): string[] {
     used.add(key);
     return key;
   });
+}
+
+function readTable(html: string, selector: string) {
+  const $ = cheerio.load(html);
+  const table = $(selector).first();
+  if (table.length === 0) return null;
+
+  // Only the rows and cells of this table: those of tables nested in its cells
+  // would mix in, and reading them again at every level takes minutes
+  const foundRows = table.find("tr");
+  // An empty <table> is a valid result; something else without rows is a
+  // wrong selector
+  if (foundRows.length === 0 && !table.is("table")) return null;
+  const owner = foundRows.first().closest("table").get(0);
+  const allRows = foundRows.filter(
+    (_, row) => $(row).closest("table").get(0) === owner
+  );
+  const inHead = (row: (typeof allRows)[number]) =>
+    $(row).parent().is("thead");
+  const cellTexts = (row: (typeof allRows)[number]) =>
+    $(row)
+      .children("th, td")
+      .map((_, cell) => $(cell).text().trim())
+      .get();
+
+  // Header row: the first <thead> row, otherwise the first row if it has <th>
+  // cells. Browsers wrap every <tr> in <tbody> when there is no <thead>, so the
+  // header row is excluded from the data rows by identity.
+  let headerRow = allRows.get().find(inHead);
+  if (!headerRow && allRows.first().children("th").length > 0) {
+    headerRow = allRows.get(0);
+  }
+  const headers = headerRow ? cellTexts(headerRow) : [];
+  const rows = allRows
+    .get()
+    .filter((row) => row !== headerRow && !inHead(row))
+    .map(cellTexts)
+    .filter((cells) => cells.length > 0);
+  return { headers, rows };
 }
 
 export async function ExtractTableDataExecutor(
@@ -38,42 +80,17 @@ export async function ExtractTableDataExecutor(
 
     environment.log.info(`Extracting table data with selector: ${selector}`);
 
-    const $ = cheerio.load(html);
-    const table = $(selector).first();
-
-    if (table.length === 0) {
+    const sizeError = getSizeError("Html", html, MAX_HTML_LENGTH);
+    if (sizeError) {
+      environment.log.error(sizeError);
+      return false;
+    }
+    const extracted = runWithTimeLimit(() => readTable(html, selector));
+    if (!extracted) {
       environment.log.error(`No table found with selector: ${selector}`);
       return false;
     }
-
-    const rows: string[][] = [];
-    const headers: string[] = [];
-
-    // Header row: the first <thead> row, otherwise the first row if it is made
-    // of <th> cells. Browsers wrap every <tr> in <tbody> when there is no
-    // <thead>, so the header row must be excluded from the data rows by identity.
-    const allRows = table.find("tr");
-    let headerRow = table.find("thead tr").first();
-    if (headerRow.length === 0 && allRows.first().find("th").length > 0) {
-      headerRow = allRows.first();
-    }
-    headerRow.find("th, td").each((_, cell) => {
-      headers.push($(cell).text().trim());
-    });
-
-    allRows.each((_, row) => {
-      if (headerRow.length > 0 && row === headerRow.get(0)) return;
-      if ($(row).closest("thead").length > 0) return;
-      const rowData: string[] = [];
-      $(row)
-        .find("td, th")
-        .each((_, cell) => {
-          rowData.push($(cell).text().trim());
-        });
-      if (rowData.length > 0) {
-        rows.push(rowData);
-      }
-    });
+    const { headers, rows } = extracted;
 
     // No header row: use the first data row as headers
     if (headers.length === 0 && rows.length > 0) {
@@ -91,7 +108,21 @@ export async function ExtractTableDataExecutor(
         )
         .join("\n");
     } else {
-      const keys = toUniqueKeys(headers);
+      // Rows can have more cells than the header (e.g. a colspan header)
+      const columnCount = rows.reduce(
+        (max, row) => Math.max(max, row.length),
+        headers.length
+      );
+      // A wide row makes every row as wide
+      if (columnCount * rows.length > MAX_CELLS) {
+        environment.log.error("The table has too many cells");
+        return false;
+      }
+      const keys = runWithTimeLimit(() =>
+        toUniqueKeys(
+          Array.from({ length: columnCount }, (_, index) => headers[index] ?? "")
+        )
+      );
       const jsonData = rows.map((row) => {
         const obj: Record<string, string> = {};
         keys.forEach((key, index) => {

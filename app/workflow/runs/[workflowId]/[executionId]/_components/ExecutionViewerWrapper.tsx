@@ -1,4 +1,5 @@
 import { GetWorkflowExecutionWithPhases } from "@/actions/workflows/getWorkflowExecutionWithPhase";
+import { notFound } from "next/navigation";
 import ExecutionViewer from "./ExecutionViewer";
 
 const ExecutionViewerWrapper = async ({
@@ -7,8 +8,7 @@ const ExecutionViewerWrapper = async ({
   executionId: string;
 }) => {
   const workflowExecution = await GetWorkflowExecutionWithPhases(executionId);
-  if (!workflowExecution)
-    return <p className="p-6 text-sm text-muted-foreground">Not found</p>;
+  if (!workflowExecution) notFound();
   return <ExecutionViewer initialData={workflowExecution} />;
 };
 

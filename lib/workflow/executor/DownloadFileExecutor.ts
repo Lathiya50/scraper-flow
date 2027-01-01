@@ -1,11 +1,14 @@
 import { ExecutionEnvironment } from "@/types/executor";
 import { DownloadFileTask } from "../task/DownloadFile";
-import * as fs from "fs";
 import * as path from "path";
-import * as os from "os";
 import { getUrlError } from "../urlGuard";
 import { guardPage } from "../pageGuard";
-import { safeFetchFollowRedirects } from "../safeHttp";
+import { readBodyLimited, safeFetchFollowRedirects } from "../safeHttp";
+
+const MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024;
+const TOO_LARGE_ERROR = `File is too large (max ${
+  MAX_DOWNLOAD_BYTES / 1024 / 1024
+} MB)`;
 
 // Fallback for downloads that need the page's session/cookies
 async function downloadWithBrowser(
@@ -17,24 +20,36 @@ async function downloadWithBrowser(
     // The fetch below runs inside Chromium: request interception checks it
     // and every redirect it follows (no-op if the page is already guarded)
     await guardPage(page);
-    const base64Data = await page.evaluate(async (downloadUrl: string) => {
+    const base64Data = await page.evaluate(async (downloadUrl: string, maxBytes: number) => {
       try {
         const response = await fetch(downloadUrl);
         if (!response.ok) {
           throw new Error(`HTTP ${response.status}: ${response.statusText}`);
         }
-        const arrayBuffer = await response.arrayBuffer();
-        const uint8Array = new Uint8Array(arrayBuffer);
         let binary = "";
-        for (let i = 0; i < uint8Array.length; i++) {
-          binary += String.fromCharCode(uint8Array[i]);
+        const reader = response.body?.getReader();
+        while (reader) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (binary.length + value.length > maxBytes) {
+            await reader.cancel();
+            return "TOO_LARGE";
+          }
+          for (let i = 0; i < value.length; i++) {
+            binary += String.fromCharCode(value[i]);
+          }
         }
         return btoa(binary);
       } catch (error) {
         console.error("Browser fetch error:", error);
         return null;
       }
-    }, url);
+    }, url, MAX_DOWNLOAD_BYTES);
+
+    if (base64Data === "TOO_LARGE") {
+      environment.log.error(TOO_LARGE_ERROR);
+      return null;
+    }
 
     if (!base64Data) {
       environment.log.error("Browser-based fetch returned no data");
@@ -153,17 +168,12 @@ export async function DownloadFileExecutor(
 
     environment.log.info(`Starting download from: ${downloadUrl}`);
 
-    // The file is handed on as base64 in "File data"; the disk copy is only a
-    // convenience. Use the OS temp dir: the project folder is read-only on
-    // serverless hosts (Vercel) and must not collect downloaded files.
-    const downloadDir = path.join(os.tmpdir(), "scraperflow-downloads");
-    // "File name" is user-controlled: strip any directory part so a value like
-    // "../../.env" cannot write outside the downloads directory
+    // The file is handed on as base64 in "File data", never saved to disk.
+    // "File name" is user-controlled: strip any directory part
     filename = path.basename(filename);
     if (!filename || filename === "." || filename === "..") {
       filename = `download_${Date.now()}`;
     }
-    const filePath = path.join(downloadDir, filename);
     environment.log.info(`Attempting to fetch: ${downloadUrl}`);
 
     // Timeout covers reading the body too, so a slow stream cannot hang the run
@@ -242,21 +252,18 @@ export async function DownloadFileExecutor(
       }
 
       try {
-        const arrayBuffer = await response.arrayBuffer();
-        environment.log.info(
-          `ArrayBuffer received, size: ${arrayBuffer.byteLength} bytes`
+        const { body, truncated } = await readBodyLimited(
+          response,
+          MAX_DOWNLOAD_BYTES
         );
-
-        if (arrayBuffer.byteLength === 0) {
-          environment.log.error("Response arrayBuffer is empty");
+        if (truncated) {
+          environment.log.error(TOO_LARGE_ERROR);
           return false;
         }
-
-        buffer = Buffer.from(arrayBuffer);
-        environment.log.info(`Buffer created, size: ${buffer.length} bytes`);
+        buffer = body;
       } catch (error: any) {
         environment.log.error(
-          `Failed to convert response to buffer: ${error.message}`
+          `Failed to read the response: ${error.message}`
         );
         return false;
       }
@@ -268,23 +275,10 @@ export async function DownloadFileExecutor(
     }
 
     const fileSize = buffer.length;
-    try {
-      fs.mkdirSync(downloadDir, { recursive: true });
-      fs.writeFileSync(filePath, buffer);
-    } catch (writeError: any) {
-      environment.log.info(
-        `Could not save a disk copy (${writeError.message}); continuing with File data`
-      );
-    }
     environment.log.info(`File downloaded: ${filename} (${fileSize} bytes)`);
 
     let fileData = "";
     try {
-      if (fileSize > 50 * 1024 * 1024) {
-        environment.log.warning(
-          `File ${filename} is very large (${fileSize} bytes), base64 conversion may be slow`
-        );
-      }
       fileData = buffer.toString("base64");
       environment.log.info(
         `File data converted to base64 (${fileData.length} characters)`

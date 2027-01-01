@@ -17,14 +17,14 @@ function UserAvailableCreditsBadge() {
     <Link
       href="/billing"
       className={cn(
-        "flex h-9 w-full items-center justify-between rounded-lg border bg-card px-3 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        "flex h-9 w-full coarse:h-10 items-center justify-between rounded-lg border bg-card px-3 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
       )}
     >
       <span className="flex items-center gap-2">
         <CoinsIcon
           size={16}
           strokeWidth={1.5}
-          className="text-amber-600 dark:text-amber-400"
+          className="text-muted-foreground"
         />
         Credits
       </span>

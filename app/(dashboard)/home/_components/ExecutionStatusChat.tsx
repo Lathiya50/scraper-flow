@@ -17,7 +17,7 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { ChartDataTable, ChartView, ChartViewToggle } from "@/components/ChartDataTable";
+import { ChartDataTable, ChartView, ChartViewToggle, formatAxisValue } from "@/components/ChartDataTable";
 
 type ChartData = Awaited<ReturnType<typeof GetWorkflowExecutionsStats>>;
 
@@ -50,8 +50,8 @@ function ExecutionStatusChat({ data }: { data: ChartData }) {
   const [view, setView] = useState<ChartView>("chart");
   return (
     <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 p-6 pb-2">
-        <div className="space-y-1">
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4 space-y-0 p-6 pb-2">
+        <div className="min-w-0 flex-1 basis-28 space-y-1">
           <CardTitle>Workflow executions</CardTitle>
           <CardDescription>
             Successful and failed workflow executions per day
@@ -88,8 +88,9 @@ function ExecutionStatusChat({ data }: { data: ChartData }) {
               tickLine={false}
               axisLine={false}
               allowDecimals={false}
-              width={32}
+              width={40}
               tick={axisTick}
+              tickFormatter={formatAxisValue}
             />
             <ChartLegend
               verticalAlign="top"
@@ -109,15 +110,19 @@ function ExecutionStatusChat({ data }: { data: ChartData }) {
               fill="var(--color-success)"
               stroke="var(--color-success)"
               dataKey="success"
+              isAnimationActive={false}
             />
             <Area
               min={0}
               type={"monotone"}
               fillOpacity={0.1}
               strokeWidth={2}
+              // Dashed, so the Success line shows through where both are equal
+              strokeDasharray="4 4"
               fill="var(--color-failed)"
               stroke="var(--color-failed)"
               dataKey="failed"
+              isAnimationActive={false}
             />
           </AreaChart>
         </ChartContainer>

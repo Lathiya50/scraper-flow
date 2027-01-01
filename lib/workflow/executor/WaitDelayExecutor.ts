@@ -1,9 +1,9 @@
 import { ExecutionEnvironment } from "@/types/executor";
 import { WaitDelayTask } from "../task/WaitDelay";
 
-// Keeps a run (and its browser) from staying open indefinitely and stays
-// within serverless function time limits.
-const MAX_DELAY_SECONDS = 300;
+// Keeps a run (and its browser) from staying open indefinitely. Vercel stops a
+// run after 60 seconds (`maxDuration`), so leave time for the other steps there.
+const MAX_DELAY_SECONDS = process.env.VERCEL ? 45 : 300;
 
 export async function WaitDelayExecutor(
   environment: ExecutionEnvironment<typeof WaitDelayTask>

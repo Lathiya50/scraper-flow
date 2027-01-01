@@ -74,6 +74,8 @@ function NodeHeader(props: Props) {
                     x: newX,
                     y: newY,
                   });
+                  // Keep the values the user entered (a copy, not shared)
+                  newNode.data.inputs = { ...node.data.inputs };
                   addNodes([newNode]);
                 }}
               >
@@ -87,7 +89,7 @@ function NodeHeader(props: Props) {
             variant={"ghost"}
             size={"icon"}
             aria-label="Drag node"
-            className="drag-handle h-7 w-7 cursor-grab text-muted-foreground hover:text-foreground active:cursor-grabbing [&_svg]:size-3.5"
+            className="drag-handle nopan h-7 w-7 cursor-grab text-muted-foreground hover:text-foreground active:cursor-grabbing [&_svg]:size-3.5"
           >
             <GripVerticalIcon strokeWidth={1.5} />
           </Button>

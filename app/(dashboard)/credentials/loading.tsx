@@ -10,7 +10,7 @@ export default function CredentialsLoading() {
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-medium tracking-tight">Credentials</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Credentials</h1>
           <p className="text-sm text-muted-foreground">
             Accounts and keys your workflows can use
           </p>

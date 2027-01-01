@@ -39,8 +39,10 @@ export const guardedLookup: LookupFunction = (hostname, options, callback) => {
         (callback as any)(err, options.all ? [] : "", 4);
         return;
       }
-      if (options.all) (callback as any)(null, list);
-      else {
+      // IPv4 first: many hosts (Vercel) have no IPv6 egress
+      if (options.all) {
+        (callback as any)(null, [...list].sort((a, b) => a.family - b.family));
+      } else {
         // A single address: prefer IPv4 (many hosts have no IPv6 egress)
         const picked = pickConnectAddress(list);
         callback(null, picked.address, picked.family);
@@ -49,6 +51,10 @@ export const guardedLookup: LookupFunction = (hostname, options, callback) => {
     (err) => (callback as any)(err, options.all ? [] : "", 4)
   );
 };
+
+// Node gives each address 250 ms before it tries the next: too short for a far
+// server, and the next one may be an IPv6 address this host cannot reach
+export const CONNECT_ATTEMPT_MS = 3000;
 
 const httpAgent = new http.Agent({ keepAlive: false, lookup: guardedLookup } as any);
 const httpsAgent = new https.Agent({ keepAlive: false, lookup: guardedLookup } as any);
@@ -92,8 +98,9 @@ export async function safeFetch(rawUrl: string, init: SafeFetchInit = {}): Promi
         headers,
         agent: isHttps ? httpsAgent : httpAgent,
         lookup: guardedLookup,
+        autoSelectFamilyAttemptTimeout: CONNECT_ATTEMPT_MS,
         signal: init.signal,
-      },
+      } as https.RequestOptions,
       (res) => {
         const status = res.statusCode ?? 0;
         const responseHeaders = new Headers();
@@ -114,6 +121,8 @@ export async function safeFetch(rawUrl: string, init: SafeFetchInit = {}): Promi
         }
         if (stream !== res) {
           res.on("error", (e) => stream.destroy(e));
+          // Cancelling the body must also close the connection
+          stream.on("close", () => res.destroy());
           responseHeaders.delete("content-encoding");
           responseHeaders.delete("content-length");
         }
@@ -138,6 +147,30 @@ export async function safeFetch(rawUrl: string, init: SafeFetchInit = {}): Promi
     if (init.body !== undefined) req.write(init.body);
     req.end();
   });
+}
+
+// Reads at most maxBytes of a response body, counted after decompression, so
+// a huge (or highly compressed) reply cannot exhaust the server's memory.
+// `truncated` is true when there was more; the rest is not downloaded.
+export async function readBodyLimited(
+  response: Response,
+  maxBytes: number
+): Promise<{ body: Buffer; truncated: boolean }> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = response.body?.getReader();
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (size + value.byteLength > maxBytes) {
+      chunks.push(value.subarray(0, maxBytes - size));
+      await reader.cancel().catch(() => {});
+      return { body: Buffer.concat(chunks), truncated: true };
+    }
+    chunks.push(value);
+    size += value.byteLength;
+  }
+  return { body: Buffer.concat(chunks), truncated: false };
 }
 
 // safeFetch that follows up to `maxRedirects` redirects by hand, checking each

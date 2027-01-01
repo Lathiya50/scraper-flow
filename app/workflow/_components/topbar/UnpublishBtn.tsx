@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useMutation } from "@tanstack/react-query";
 import { DownloadIcon } from "lucide-react";
@@ -11,6 +11,9 @@ import ConfirmActionDialog from "@/components/ConfirmActionDialog";
 export default function UnpublishBtn({ workflowId }: { workflowId: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  // Set at once, unlike isPending: the second click of a double click would
+  // fail because the workflow is no longer published
+  const unpublishing = useRef(false);
   const mutation = useMutation({
     mutationFn: UnpublishWorkflow,
     onSuccess: () => {
@@ -20,8 +23,14 @@ export default function UnpublishBtn({ workflowId }: { workflowId: string }) {
       // reflect the new workflow status.
       router.refresh();
     },
-    onError: (error) => {
-      toast.error(error.message, { id: workflowId });
+    // Thrown messages are replaced by a generic one in production
+    onError: () => {
+      toast.error("Could not unpublish the workflow, try again", {
+        id: workflowId,
+      });
+    },
+    onSettled: () => {
+      unpublishing.current = false;
     },
   });
 
@@ -34,13 +43,12 @@ export default function UnpublishBtn({ workflowId }: { workflowId: string }) {
         onClick={() => setOpen(true)}
       >
         <DownloadIcon size={14} strokeWidth={1.5} />
-        Unpublish
+        <span className="max-sm:sr-only">Unpublish</span>
       </Button>
       <ConfirmActionDialog
         open={open}
         onOpenChange={setOpen}
         icon={DownloadIcon}
-        tone="amber"
         title="Unpublish workflow"
         description="The workflow goes back to a draft so you can edit its steps"
         points={[
@@ -50,7 +58,11 @@ export default function UnpublishBtn({ workflowId }: { workflowId: string }) {
         confirmLabel="Unpublish"
         pendingLabel="Unpublishing"
         isPending={mutation.isPending}
-        onConfirm={() => mutation.mutate(workflowId)}
+        onConfirm={() => {
+          if (unpublishing.current) return;
+          unpublishing.current = true;
+          mutation.mutate(workflowId);
+        }}
       />
     </>
   );

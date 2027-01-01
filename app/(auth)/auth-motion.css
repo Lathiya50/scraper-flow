@@ -1,0 +1,52 @@
+/* Sign-in / sign-up backdrop: the "On schedule" sequence (DESIGN.md, Motion).
+   Five weekday runs sweep the nodes; each fills a day and adds a log line.
+   Plays once per page load, transform and opacity only. The resting styles are
+   the finished state, so without animation the page shows the completed week. */
+
+.authm {
+  /* Top of both node columns. Lower bound for short windows, upper bound so
+     the week strip (528px below) stays inside the page and the first screen. */
+  --authm-top: clamp(88px, 22%, min(calc(100% - 560px), calc(100dvh - 552px)));
+}
+
+/* One pulse per weekday: in 100ms, hold, out 100ms, every 800ms */
+@keyframes authm-sweep {
+  0%, 8.5%, 20%, 28.5%, 40%, 48.5%, 60%, 68.5%, 80%, 88.5%, 100% { opacity: 0; }
+  2.5%, 6%, 22.5%, 26%, 42.5%, 46%, 62.5%, 66%, 82.5%, 86% { opacity: 1; }
+}
+@keyframes authm-window {
+  0%, 100% { opacity: 0; }
+  15%, 85% { opacity: 1; }
+}
+@keyframes authm-pop {
+  from { opacity: 0; transform: scale(0.5); }
+}
+@keyframes authm-rise {
+  from { opacity: 0; transform: translateY(4px); }
+}
+
+.authm-ring,
+.authm-day-ring {
+  opacity: 0;
+}
+.authm-ring {
+  animation: authm-sweep 4000ms linear;
+}
+.authm-day-ring {
+  animation: authm-window 700ms linear;
+}
+.authm-dot {
+  animation: authm-pop 250ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.authm-line {
+  animation: authm-rise 300ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .authm-ring,
+  .authm-day-ring,
+  .authm-dot,
+  .authm-line {
+    animation: none;
+  }
+}

@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/table";
 import { Separator } from "@/components/ui/separator";
 import { DatesToDurationString } from "@/lib/helper/dates";
+import { formatParamName } from "@/lib/format";
 import { GetPhasesTotalCost } from "@/lib/helper/phases";
 import { GetWorkflowPhaseDetails } from "@/actions/workflows/getWorkflowPhaseDetails";
 import { Input } from "@/components/ui/input";
@@ -107,6 +108,9 @@ function ExecutionViewer({ initialData }: Props) {
   }, [executionStatus, queryClient]);
 
   const isRunning = query.data?.status === WorkflowExecutionStatus.RUNNING;
+  const runFinished =
+    executionStatus === WorkflowExecutionStatus.COMPLETED ||
+    executionStatus === WorkflowExecutionStatus.FAILED;
 
   const phaseDetails = useQuery({
     queryKey: ["phaseDetails", selectedPhase, query.data?.status],
@@ -139,9 +143,9 @@ function ExecutionViewer({ initialData }: Props) {
   }, [query?.data?.phases, isRunning, setSelectedPhase]);
 
   return (
-    <div className="flex h-full w-full">
-      <aside className="flex w-[360px] min-w-[360px] max-w-[360px] flex-grow flex-col overflow-hidden border-r bg-sidebar">
-        <dl className="flex flex-col gap-0.5 px-2 py-3">
+    <div className="flex w-full flex-col md:h-full md:flex-row">
+      <aside className="flex w-full shrink-0 flex-col overflow-hidden border-b bg-sidebar [@media(max-height:500px)]:overflow-y-auto md:w-[360px] md:border-b-0 md:border-r">
+        <dl className="flex shrink-0 flex-col gap-0.5 px-2 py-3">
           <ExecutionLabel
             icon={CircleDashedIcon}
             label="Status"
@@ -174,6 +178,8 @@ function ExecutionViewer({ initialData }: Props) {
             value={
               duration ? (
                 <span className="font-mono tabular-nums">{duration}</span>
+              ) : runFinished ? (
+                "-"
               ) : (
                 // Same height as the text so the row doesn't change size
                 <Skeleton className="h-4 w-12" />
@@ -185,13 +191,16 @@ function ExecutionViewer({ initialData }: Props) {
             label="Credits"
             value={
               <span className="font-mono tabular-nums">
-                <ReactCountUpWrapper value={creditConsumed} />
+                <ReactCountUpWrapper
+                  value={creditConsumed}
+                  animateOnMount={false}
+                />
               </span>
             }
           />
         </dl>
         <Separator />
-        <div className="flex h-10 items-center gap-2 px-4">
+        <div className="flex h-10 shrink-0 items-center gap-2 px-4">
           <WorkflowIcon
             size={14}
             strokeWidth={1.5}
@@ -199,14 +208,14 @@ function ExecutionViewer({ initialData }: Props) {
           />
           <span className="text-xs text-muted-foreground">Phases</span>
         </div>
-        <div className="flex h-full flex-col gap-0.5 overflow-auto px-2 pb-4">
+        <div className="flex flex-col gap-0.5 overflow-auto px-2 pb-4 max-md:max-h-56 md:h-full md:[@media(max-height:500px)]:h-auto md:[@media(max-height:500px)]:shrink-0">
           {query.data?.phases.map((phase, index) => (
             <button
               type="button"
               key={phase.id}
               aria-current={selectedPhase === phase.id ? "true" : undefined}
               className={cn(
-                "flex h-9 w-full shrink-0 items-center gap-3 rounded-lg px-2 text-left text-[13px] transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "flex h-9 w-full shrink-0 coarse:h-10 items-center gap-3 rounded-lg px-2 text-left text-[13px] transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 selectedPhase === phase.id && "bg-secondary hover:bg-secondary"
               )}
               onClick={() => {
@@ -221,16 +230,13 @@ function ExecutionViewer({ initialData }: Props) {
               <span className="min-w-0 flex-1 truncate">{phase.name}</span>
               <PhaseStatusBadge
                 status={phase.status as ExecutionPhaseStatus}
-                runFinished={
-                  query.data?.status === WorkflowExecutionStatus.COMPLETED ||
-                  query.data?.status === WorkflowExecutionStatus.FAILED
-                }
+                runFinished={runFinished}
               />
             </button>
           ))}
         </div>
       </aside>
-      <div className="flex h-full w-full bg-background">
+      <div className="flex w-full min-w-0 flex-1 bg-background md:h-full">
         {isRunning && (
           <div className="flex h-full w-full flex-col items-center justify-center gap-2">
             <Loader2Icon
@@ -254,13 +260,19 @@ function ExecutionViewer({ initialData }: Props) {
         {!isRunning && selectedPhase && phaseDetails.isLoading && (
           <ExecutionDetailSkeleton />
         )}
+        {!isRunning && selectedPhase && phaseDetails.isError && (
+          <p className="m-auto p-6 text-sm text-muted-foreground">
+            Could not load this phase. Reload the page to try again
+          </p>
+        )}
         {!isRunning && selectedPhase && phaseDetails.data && (
-          <div className="container flex max-w-4xl flex-col gap-4 overflow-auto py-6">
+          <div className="container flex max-w-4xl flex-col gap-4 py-6 max-md:px-4 md:overflow-auto">
             <dl className="flex items-center gap-6 text-[13px]">
               <div className="flex items-center gap-2">
                 <dt className="text-muted-foreground">Credits</dt>
                 <dd className="font-mono tabular-nums">
-                  {phaseDetails?.data?.creditsConsumed}
+                  {phaseDetails.data.creditsConsumed?.toLocaleString("en-US") ??
+                    "-"}
                 </dd>
               </div>
               <div className="flex items-center gap-2">
@@ -384,15 +396,18 @@ function ParamaterViews({
               return (
                 <div
                   key={key}
-                  className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-4"
+                  className="grid items-center gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
                 >
                   <p className="truncate text-[13px] text-muted-foreground">
-                    {key}
+                    {formatParamName(key)}
                   </p>
                   <Input
                     readOnly
-                    className="h-8 rounded-md bg-secondary px-2.5 font-mono text-xs focus-visible:ring-1 focus-visible:ring-offset-0 md:text-xs"
-                    value={value as string}
+                    aria-label={formatParamName(key)}
+                    className="h-8 rounded-md bg-secondary px-2.5 font-mono text-xs focus-visible:ring-1 focus-visible:ring-offset-0 md:text-xs coarse:h-10"
+                    value={
+                      typeof value === "string" ? value : JSON.stringify(value)
+                    }
                   />
                 </div>
               );
@@ -417,7 +432,7 @@ function LogViewer({ logs }: { logs: ExecutionLog[] | undefined }) {
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="h-9 px-4 text-xs font-normal">
+              <TableHead className="h-9 px-4 text-xs font-normal max-sm:hidden md:max-lg:hidden">
                 Time
               </TableHead>
               <TableHead className="h-9 px-4 text-xs font-normal">
@@ -433,7 +448,7 @@ function LogViewer({ logs }: { logs: ExecutionLog[] | undefined }) {
               <TableRow key={log.id} className="align-top">
                 <TableCell
                   width={200}
-                  className="whitespace-nowrap px-4 py-2 font-mono text-xs tabular-nums text-muted-foreground"
+                  className="max-sm:hidden md:max-lg:hidden whitespace-nowrap px-4 py-2 font-mono text-xs tabular-nums text-muted-foreground"
                 >
                   {log.timestamp.toISOString()}
                 </TableCell>
@@ -446,7 +461,11 @@ function LogViewer({ logs }: { logs: ExecutionLog[] | undefined }) {
                 >
                   {log.logLevel}
                 </TableCell>
-                <TableCell className="px-4 py-2 text-[13px]">
+                <TableCell className="break-words px-4 py-2 text-[13px] [overflow-wrap:anywhere]">
+                  {/* No room for the Time column at these widths */}
+                  <span className="block font-mono text-xs tabular-nums text-muted-foreground sm:max-md:hidden lg:hidden">
+                    {log.timestamp.toISOString()}
+                  </span>
                   {log.message}
                 </TableCell>
               </TableRow>

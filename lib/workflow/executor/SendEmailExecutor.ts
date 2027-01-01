@@ -4,6 +4,11 @@ import * as nodemailer from "nodemailer";
 import { isGuardActive, pickConnectAddress, resolvePublicHost } from "../urlGuard";
 import { parseEmailAttachments } from "./emailAttachments";
 
+const MAX_TO_LENGTH = 1000;
+// nodemailer waits 2 minutes by default, but Vercel stops a run after 60 seconds:
+// an unreachable server must fail the step while it can still report the error
+const CONNECTION_TIMEOUT_MS = 30_000;
+
 export async function SendEmailExecutor(
   environment: ExecutionEnvironment<typeof SendEmailTask>
 ): Promise<boolean> {
@@ -22,6 +27,15 @@ export async function SendEmailExecutor(
 
     if (!toEmail) {
       environment.log.error("To email is required");
+      return false;
+    }
+
+    // nodemailer's address parser gets very slow on long input and would block
+    // the whole server
+    if (String(toEmail).length > MAX_TO_LENGTH) {
+      environment.log.error(
+        `To email is too long (max ${MAX_TO_LENGTH} characters)`
+      );
       return false;
     }
 
@@ -88,6 +102,7 @@ export async function SendEmailExecutor(
       // ...nor fetch a URL from the server (internal addresses, cloud metadata)
       disableUrlAccess: true,
       secure: parseInt(port) === 465,
+      connectionTimeout: CONNECTION_TIMEOUT_MS,
       auth: {
         user: user,
         pass: pass,

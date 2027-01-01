@@ -1,7 +1,10 @@
 import { ExecutionEnvironment } from "@/types/executor";
 import { DeliverViaWebhookTask } from "../task/DeliverViaWebhook";
 import { getUrlError } from "../urlGuard";
-import { safeFetchFollowRedirects } from "../safeHttp";
+import { readBodyLimited, safeFetchFollowRedirects } from "../safeHttp";
+
+// Only the start of the reply is logged: the rest is not read
+const MAX_RESPONSE_BYTES = 64 * 1024;
 
 export async function DeliverViaWebhookExecutor(
   environment: ExecutionEnvironment<typeof DeliverViaWebhookTask>
@@ -9,7 +12,7 @@ export async function DeliverViaWebhookExecutor(
   try {
     const targetUrl = environment.getInput("Target URL");
     if (!targetUrl) {
-      environment.log.error("Input TargetUrl is required");
+      environment.log.error("Input Target URL is required");
       return false;
     }
     const body = environment.getInput("Body");
@@ -38,16 +41,26 @@ export async function DeliverViaWebhookExecutor(
     const statusCode = resopnse.status;
     // Any 2xx is a successful delivery (201/202/204 are common for webhooks)
     if (!resopnse.ok) {
+      await resopnse.body?.cancel().catch(() => {});
       environment.log.error(
         `Failed to deliver via webhook. Status code: ${statusCode}`
       );
       return false;
     }
     // The response body may be empty or not JSON; that is not a delivery failure
-    const resopnseBody = await resopnse.text();
+    const { body: resopnseBytes, truncated } = await readBodyLimited(
+      resopnse,
+      MAX_RESPONSE_BYTES
+    );
+    const resopnseBody = resopnseBytes.toString();
     environment.log.info(
       `Webhook delivered (status ${statusCode}). Response: ${resopnseBody.slice(0, 2000)}`
     );
+    if (truncated) {
+      environment.log.info(
+        `The response is larger than ${MAX_RESPONSE_BYTES / 1024} KB; the rest was not read`
+      );
+    }
     return true;
   } catch (e: any) {
     environment.log.error(e.message);

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ThemeProvider } from "next-themes";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import NextTopLoader from "nextjs-toploader";
+import "./HistoryGuard"; // must load before Next.js listens for back/forward
 
 function makeQueryClient() {
   return new QueryClient({

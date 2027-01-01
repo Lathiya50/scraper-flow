@@ -3,6 +3,31 @@ import { ExtractDataWithAITask } from "../task/ExtractDataWithAI";
 import prisma from "@/lib/prisma";
 import { symmetricDecrypt } from "@/lib/encryption";
 import OpenAI from "openai";
+import { getUrlError } from "../urlGuard";
+import { readBodyLimited, safeFetch } from "../safeHttp";
+
+const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
+
+// For a base URL typed by the user: refuses private addresses and redirects,
+// and limits the size of the reply
+async function fetchCustomApi(url: any, init: any = {}): Promise<Response> {
+  const response = await safeFetch(String(url), {
+    method: init.method,
+    headers: Object.fromEntries(new Headers(init.headers).entries()),
+    body: init.body ?? undefined,
+    signal: init.signal ?? undefined,
+  });
+  const { body, truncated } = await readBodyLimited(
+    response,
+    MAX_RESPONSE_BYTES
+  );
+  if (truncated) throw new Error("The API response is too large");
+  return new Response(body.length ? body : null, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
 
 export async function ExtractDataWithAIExecutor(
   environment: ExecutionEnvironment<typeof ExtractDataWithAITask>
@@ -24,10 +49,12 @@ export async function ExtractDataWithAIExecutor(
       return false;
     } // Extract API key from credentials (now properly formatted by credential system)
     let apiKey: string;
+    let baseUrl: string | undefined;
     try {
       // Try to parse as JSON first (for structured API credentials)
       const apiConfig = JSON.parse(credentials);
       apiKey = apiConfig.apiKey || apiConfig.key;
+      baseUrl = apiConfig.baseUrl || undefined;
 
       if (!apiKey) {
         environment.log.error("API key not found in structured credentials");
@@ -38,7 +65,19 @@ export async function ExtractDataWithAIExecutor(
       apiKey = credentials;
     }
 
-    const openai = new OpenAI({ apiKey });
+    // The key must only go to the API it belongs to. OpenAI's own address may
+    // have been typed without "/v1", so the default is used for it.
+    let openai: OpenAI;
+    if (baseUrl && new URL(baseUrl).hostname !== "api.openai.com") {
+      const urlError = await getUrlError(baseUrl);
+      if (urlError) {
+        environment.log.error(`Base URL: ${urlError}`);
+        return false;
+      }
+      openai = new OpenAI({ apiKey, baseURL: baseUrl, fetch: fetchCustomApi });
+    } else {
+      openai = new OpenAI({ apiKey });
+    }
 
     const response = await openai.chat.completions.create({
       model: "gpt-4o-mini",

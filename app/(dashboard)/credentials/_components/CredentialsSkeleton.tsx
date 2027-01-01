@@ -23,7 +23,7 @@ export function CredentialListSkeleton() {
       </span>
       <div
         aria-hidden
-        className="hidden h-10 grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_36px] items-center gap-6 border-b px-5 text-xs text-muted-foreground md:grid"
+        className="hidden h-10 grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_36px] items-center gap-6 border-b px-5 text-xs text-muted-foreground [@media(min-width:48rem)]:grid"
       >
         <span>Name</span>
         <span>Type</span>
@@ -34,7 +34,7 @@ export function CredentialListSkeleton() {
         {ROWS.map((row, i) => (
           <div
             key={i}
-            className="flex min-h-14 items-center gap-6 px-5 py-3 md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_36px]"
+            className="flex min-h-14 items-center gap-6 px-5 py-3 [@media(min-width:48rem)]:grid [@media(min-width:48rem)]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_36px]"
           >
             <div className="flex min-w-0 flex-1 items-center gap-3">
               <Skeleton className="size-4 shrink-0 rounded" />
@@ -48,14 +48,14 @@ export function CredentialListSkeleton() {
                 </div>
               </div>
             </div>
-            <div className="hidden h-5 items-center md:flex">
+            <div className="hidden h-5 items-center [@media(min-width:48rem)]:flex">
               <Skeleton className={cn("h-3.5", row.type)} />
             </div>
-            <div className="hidden h-4 items-center md:flex">
+            <div className="hidden h-4 items-center [@media(min-width:48rem)]:flex">
               <Skeleton className="h-3 w-20" />
             </div>
             {/* Delete button: ghost h-8 w-8 */}
-            <div className="flex h-8 w-8 items-center justify-center">
+            <div className="flex h-8 w-8 items-center justify-center coarse:size-10">
               <Skeleton className="size-4 rounded" />
             </div>
           </div>

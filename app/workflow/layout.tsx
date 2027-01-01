@@ -14,7 +14,8 @@ function Layout({ children }: { children: React.ReactNode }) {
     <ClerkShell>
       {/* Dev-only scheduler; needs Clerk's useAuth, so it sits inside ClerkShell */}
       <LocalCronRunner />
-      <div className="flex flex-col w-full h-screen bg-background">
+      {/* dvh, not vh: mobile browser bars would hide the footer and controls */}
+      <div className="flex flex-col w-full h-dvh bg-background">
         {children}
         <footer className="flex h-11 shrink-0 items-center justify-between border-t bg-sidebar px-3">
           <Logo iconSize={12} fontSize="text-sm" />

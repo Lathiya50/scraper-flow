@@ -29,9 +29,13 @@ export function ChartCardSkeleton({
 }) {
   return (
     <Card aria-busy="true">
-      <CardHeader className="space-y-1 p-6 pb-2">
-        <CardTitle className={cn(compact && "text-sm")}>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4 space-y-0 p-6 pb-2">
+        <div className="min-w-0 flex-1 basis-28 space-y-1">
+          <CardTitle className={cn(compact && "text-sm")}>{title}</CardTitle>
+          <CardDescription>{description}</CardDescription>
+        </div>
+        {/* ChartViewToggle: h-7 buttons (h-10 on touch) + 6px padding and border */}
+        <Skeleton className="h-[calc(1.75rem+6px)] w-[6.75rem] shrink-0 coarse:h-[calc(2.5rem+6px)]" />
       </CardHeader>
       <CardContent className="px-2 pb-4 sm:px-6">
         <div className={cn("w-full", chartHeightClassName)}>
@@ -89,10 +93,10 @@ export function TransactionHistorySkeleton() {
         <table className="w-full text-sm" aria-hidden>
           <thead>
             <tr className="h-10 border-t text-left text-xs text-muted-foreground">
-              <th className="px-6 font-normal">Date</th>
-              <th className="px-6 font-normal">Description</th>
-              <th className="px-6 text-right font-normal">Amount</th>
-              <th className="px-6 text-right font-normal">
+              <th className="hidden px-6 font-normal lg:table-cell">Date</th>
+              <th className="px-4 sm:px-6 font-normal">Description</th>
+              <th className="px-4 sm:px-6 text-right font-normal">Amount</th>
+              <th className="px-4 sm:px-6 text-right font-normal">
                 <span className="sr-only">Invoice</span>
               </th>
             </tr>
@@ -100,18 +104,19 @@ export function TransactionHistorySkeleton() {
           <tbody>
             {TRANSACTION_ROWS.map((row, i) => (
               <tr key={i} className="h-12 border-t">
-                <td className="whitespace-nowrap px-6">
+                <td className="hidden whitespace-nowrap px-6 lg:table-cell">
                   <Skeleton className="h-3 w-20" />
                 </td>
-                <td className="px-6">
+                <td className="px-4 py-2 sm:px-6">
                   <Skeleton className={cn("h-4", row.description)} />
+                  <Skeleton className="mt-1.5 h-3 w-28 lg:hidden" />
                 </td>
-                <td className="px-6">
+                <td className="px-4 sm:px-6">
                   <Skeleton className={cn("ml-auto h-4", row.amount)} />
                 </td>
-                <td className="w-px whitespace-nowrap px-6">
+                <td className="w-px whitespace-nowrap px-4 sm:px-6">
                   {/* InvoiceBtn: h-7, icon + "Invoice" */}
-                  <Skeleton className="ml-auto h-7 w-[74px]" />
+                  <Skeleton className="ml-auto h-7 w-8 sm:w-[74px] coarse:h-10" />
                 </td>
               </tr>
             ))}

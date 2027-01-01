@@ -6,7 +6,7 @@ import {
 import { taskColor } from "@/lib/workflow/task/colors";
 import { cn } from "@/lib/utils";
 import { TaskType } from "@/types/TaskType";
-import { useReactFlow } from "@xyflow/react";
+import { useReactFlow, useStoreApi } from "@xyflow/react";
 import { CheckIcon, Loader2Icon, XIcon } from "lucide-react";
 import React from "react";
 
@@ -27,6 +27,7 @@ const STATUS_LABEL: Record<LiveNodeStatus, string> = {
 function NodeCard(props: Props) {
   const { nodeId, children, isSelected, taskType } = props;
   const { getNode, setCenter } = useReactFlow();
+  const store = useStoreApi();
   const { invalidInputs } = useFlowValidation();
   // Subscribes to this node's entry only, so other steps changing status
   // (or the run status itself) do not re-render this card
@@ -37,7 +38,15 @@ function NodeCard(props: Props) {
   );
   return (
     <div
-      onDoubleClick={() => {
+      onDoubleClick={(event) => {
+        // In a field a double click selects a word. An open select's list is
+        // rendered outside the card but its events still reach it.
+        const target = event.target as HTMLElement;
+        if (
+          !event.currentTarget.contains(target) ||
+          target.closest("input, textarea, select, button, .react-flow__handle")
+        )
+          return;
         const node = getNode(nodeId);
         if (!node) return;
         const { position, measured } = node;
@@ -47,7 +56,8 @@ function NodeCard(props: Props) {
         const y = position.y + height! / 2;
         if (x === undefined || y === undefined) return;
         setCenter(x, y, {
-          zoom: 1,
+          // Full size, or less where the canvas is narrower than the node
+          zoom: Math.min(1, store.getState().width / (width! + 24)),
           duration: 500,
         });
       }}

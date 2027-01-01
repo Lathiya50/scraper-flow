@@ -19,11 +19,11 @@ export default function ExecutionViewerPage({
         subtitle={params.executionId}
         hideButtons
       />
-      <section className="flex min-h-0 flex-1 overflow-auto">
+      <main className="flex min-h-0 flex-1 overflow-auto">
         <Suspense fallback={<ExecutionViewerSkeleton />}>
           <ExecutionViewerWrapper executionId={params.executionId} />
         </Suspense>
-      </section>
+      </main>
     </div>
   );
 }

@@ -28,7 +28,7 @@ function InvoiceBtn({ id }: { id: string }) {
     <Button
       variant={"ghost"}
       size={"sm"}
-      className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+      className="h-7 coarse:h-10 coarse:min-w-10 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
       disabled={mutation.isPending}
       onClick={() => mutation.mutate(id)}
     >
@@ -37,7 +37,7 @@ function InvoiceBtn({ id }: { id: string }) {
       ) : (
         <Download strokeWidth={1.5} />
       )}
-      Invoice
+      <span className="max-sm:sr-only">Invoice</span>
     </Button>
   );
 }

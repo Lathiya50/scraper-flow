@@ -40,7 +40,7 @@ const HomePage = ({
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-medium tracking-tight">Home</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Home</h1>
           <p className="text-sm text-muted-foreground">
             Workflow runs and credit usage for the selected month
           </p>
@@ -78,24 +78,21 @@ async function PeriodSelectorWrapper({
 const StatsCards = async ({ selectedPeriod }: { selectedPeriod: Period }) => {
   const data = await GetStatsCardsValues(selectedPeriod);
   return (
-    <div className="grid gap-4 md:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <StatsCard
         title="Workflow executions"
         value={data.workflowExecutions}
         icon={CirclePlayIcon}
-        iconClassName="text-blue-600 dark:text-blue-400"
       />
       <StatsCard
         title="Phase executions"
         value={data.phasesExecutions}
         icon={WaypointsIcon}
-        iconClassName="text-purple-600 dark:text-purple-400"
       />
       <StatsCard
         title="Credits consumed"
         value={data.creditsConsumed}
         icon={CoinsIcon}
-        iconClassName="text-amber-600 dark:text-amber-400"
       />
     </div>
   );

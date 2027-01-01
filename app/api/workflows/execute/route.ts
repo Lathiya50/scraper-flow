@@ -1,16 +1,12 @@
 import prisma from "@/lib/prisma";
 import { ExecutionWorkflow } from "@/lib/workflow/executionWorkflow";
-import { TaskRegistry } from "@/lib/workflow/task/registry";
-import {
-  ExecutionPhaseStatus,
-  WorkflowExcetionTrigger,
-  WorkflowExecutionPlan,
-  WorkflowExecutionStatus,
-} from "@/types/workflow";
+import { failAbandonedExecutions } from "@/lib/workflow/failExecution";
+import { ACTIVE_RUNS_MESSAGE, createRun } from "@/lib/workflow/runLifecycle";
+import { WorkflowExcetionTrigger, WorkflowExecutionPlan } from "@/types/workflow";
 import { timingSafeEqual } from "crypto";
 
-// Awaits the whole workflow run; Vercel caps this per plan
-export const maxDuration = 60; // Vercel Hobby plan maximum; raise to 300 on Pro
+// Awaits the whole workflow run
+export const maxDuration = 300; // Vercel Hobby maximum, needs "fluid" in vercel.json
 
 function isValidSecret(secret: string): boolean {
   const API_SECRET = process.env.API_SECRET;
@@ -64,32 +60,22 @@ export async function GET(req: Request, res: Response) {
     // nextRunAt when it claimed the run: do not recompute or write it here
     const isCronTrigger = workflow.cron !== null;
 
-    const execution = await prisma.workflowExecution.create({
-      data: {
-        workflowId,
-        userId: workflow.userId,
-        definition: workflow.definition,
-        status: WorkflowExecutionStatus.PENDING,
-        startedAt: new Date(),
-        trigger: isCronTrigger
-          ? WorkflowExcetionTrigger.CRON
-          : WorkflowExcetionTrigger.MANUAL,
-        phases: {
-          create: executionPlan.flatMap((phase) => {
-            return phase.nodes.flatMap((node) => {
-              return {
-                userId: workflow.userId,
-                status: ExecutionPhaseStatus.CREATED,
-                number: phase.phase,
-                node: JSON.stringify(node),
-                name: TaskRegistry[node.data.type].label,
-              };
-            });
-          }),
-        },
-      },
+    // A dead run must not count against the limit
+    await failAbandonedExecutions(workflow.userId);
+    const executionId = await createRun({
+      workflowId,
+      userId: workflow.userId,
+      definition: workflow.definition,
+      plan: executionPlan,
+      trigger: isCronTrigger
+        ? WorkflowExcetionTrigger.CRON
+        : WorkflowExcetionTrigger.MANUAL,
     });
-    await ExecutionWorkflow(execution.id);
+    if (!executionId) {
+      // The cron route keeps the workflow due when it gets this status
+      return Response.json({ error: ACTIVE_RUNS_MESSAGE }, { status: 429 });
+    }
+    await ExecutionWorkflow(executionId);
     return new Response(null, { status: 200 });
   } catch (e) {
     console.error("Error executing workflow:", e);

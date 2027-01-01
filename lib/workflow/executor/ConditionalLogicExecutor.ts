@@ -20,7 +20,7 @@ export async function ConditionalLogicExecutor(
 
     // A missing value counts as empty for the empty checks
     if (!isEmptyCheck && (leftValue === undefined || leftValue === null)) {
-      environment.log.error("Input Left value is required");
+      environment.log.error("Input Value 1 is required");
       return false;
     }
 
@@ -31,7 +31,7 @@ export async function ConditionalLogicExecutor(
 
     // Value 2 is optional in the task and not used by the empty checks
     if (!isEmptyCheck && (rightValue === undefined || rightValue === null)) {
-      environment.log.error("Input Right value is required");
+      environment.log.error("Input Value 2 is required");
       return false;
     }
 

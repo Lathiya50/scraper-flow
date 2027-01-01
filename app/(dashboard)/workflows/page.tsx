@@ -8,12 +8,16 @@ import { WorkflowListSkeleton } from "./_components/WorkflowsSkeleton";
 import { workflowRowGrid } from "./_components/workflowRowGrid";
 import { cn } from "@/lib/utils";
 
+// The Run button's server action keeps the run going in waitUntil, so this
+// page needs the same limit as app/api/workflows/execute
+export const maxDuration = 300; // Vercel Hobby maximum, needs "fluid" in vercel.json
+
 function WorkFlowsPage() {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-medium tracking-tight">Workflows</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Workflows</h1>
           <p className="text-sm text-muted-foreground">
             Build, schedule and run your scraping workflows
           </p>

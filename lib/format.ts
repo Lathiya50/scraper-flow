@@ -14,3 +14,9 @@ export function formatDate(date: Date) {
   const formatted = formatter.format(date);
   return formatted;
 }
+
+// Display only: param names are also the keys in saved workflows, edges and
+// executors, so fix their casing here instead of renaming them
+export function formatParamName(name: string) {
+  return name.replace(/\bUrl\b/g, "URL").replace(/\bHtml\b/g, "HTML");
+}

@@ -13,6 +13,7 @@ interface Props {
 }
 function DeleteCredentialDialog({ name }: Props) {
   const [open, setOpen] = React.useState(false);
+  const buttonRef = React.useRef<HTMLButtonElement>(null);
 
   const queryClient = useQueryClient();
   const deleteMutation = useMutation({
@@ -31,9 +32,10 @@ function DeleteCredentialDialog({ name }: Props) {
     <>
       <TooltipWrapper content="Delete">
         <Button
+          ref={buttonRef}
           variant="ghost"
           size={"icon"}
-          className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+          className="h-8 w-8 coarse:size-10 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
           aria-label={`Delete ${name}`}
           onClick={() => setOpen(true)}
         >
@@ -49,6 +51,7 @@ function DeleteCredentialDialog({ name }: Props) {
           "The stored value is erased",
           "Workflows that use it will fail at the step that needs it",
         ]}
+        returnFocusRef={buttonRef}
         isPending={deleteMutation.isPending}
         onConfirm={() => deleteMutation.mutate(name)}
       />

@@ -26,13 +26,13 @@ export const smtpEmailCredentialSchema = z.object({
 export const apiKeyCredentialSchema = z.object({
   apiKey: z.string().min(1, "API key is required"),
   apiSecret: z.string().optional(),
-  baseUrl: z.string().url().optional().or(z.literal("")),
+  baseUrl: z.string().url("Enter a full URL, e.g. https://api.example.com").optional().or(z.literal("")),
   headers: z.record(z.string()).optional(),
 });
 
 // Kept for backwards compatibility
 export const customCredentialSchema = z.object({
-  value: z.string().max(2000, "Value is too long"),
+  value: z.string().min(1, "Credential value is required").max(2000, "Value is too long"),
 });
 
 export const credentialValueSchema = z.discriminatedUnion("type", [
@@ -51,8 +51,8 @@ export const credentialValueSchema = z.discriminatedUnion("type", [
 ]);
 
 export const createCredentialSchema = z.object({
-  name: z.string().min(1, "Name is required").max(30, "Name is too long"),
-  description: z.string().max(200).optional(),
+  name: z.string().trim().min(1, "Name is required").max(30, "Name is too long"),
+  description: z.string().max(200, "Use 200 characters or fewer").optional(),
   credentialData: credentialValueSchema,
 });
 

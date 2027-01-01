@@ -23,8 +23,9 @@ export async function ScrollToElementExecutor(
       if (!element) {
         throw new Error(`Element with selector ${selector} not found`);
       }
+      // Not "smooth": the next step would run before the animation ends
       const top = element.getBoundingClientRect().top + window.scrollY;
-      window.scrollTo({ top, behavior: "smooth" });
+      window.scrollTo({ top, behavior: "instant" });
       return true;
     }, selector);
     return true;

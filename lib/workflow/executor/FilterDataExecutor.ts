@@ -1,5 +1,6 @@
 import { ExecutionEnvironment } from "@/types/executor";
 import { FilterDataTask } from "../task/FilterData";
+import { getSizeError, MAX_TEXT_LENGTH } from "./limits";
 
 export async function FilterDataExecutor(
   environment: ExecutionEnvironment<typeof FilterDataTask>
@@ -14,6 +15,12 @@ export async function FilterDataExecutor(
     return false;
   }
 
+  const sizeError = getSizeError("Input data", data, MAX_TEXT_LENGTH);
+  if (sizeError) {
+    environment.log.error(sizeError);
+    return false;
+  }
+
   try {
     const jsonData = JSON.parse(data);
 
@@ -25,11 +32,13 @@ export async function FilterDataExecutor(
     const lowerCaseQuery = query.toLowerCase();
 
     const filteredData = jsonData.filter((item: any) => {
-      if (typeof item !== "object" || item === null) {
-        return false;
-      }
+      // No query: keep every row, also those without any text
+      if (!lowerCaseQuery) return true;
+      // A plain value (["a", "b"]) is matched itself, an object by its values
+      const values =
+        typeof item === "object" && item !== null ? Object.values(item) : [item];
 
-      return Object.values(item).some((value) => {
+      return values.some((value) => {
         // Numbers and booleans are matched by their text too
         if (
           typeof value === "string" ||

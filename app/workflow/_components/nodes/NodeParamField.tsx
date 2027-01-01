@@ -11,6 +11,7 @@ import NumberParam from "./param/NumberParam";
 import BooleanParam from "./param/BooleanParam";
 import TextareaParam from "./param/TextareaParam";
 import JsonParam from "./param/JsonParam";
+import useFlowValidation from "@/components/hooks/useFlowValidation";
 import { useFlowReadOnly } from "@/components/context/FlowReadOnlyContext";
 
 interface Props {
@@ -22,6 +23,7 @@ interface Props {
 function NodeParamField({ param, nodeId, disabled: connected }: Props) {
   const { updateNodeData, getNode } = useReactFlow();
   const readOnly = useFlowReadOnly();
+  const { clearInputError } = useFlowValidation();
   // Connected inputs take their value from the edge; published workflows are
   // read-only
   const disabled = connected || readOnly;
@@ -36,8 +38,9 @@ function NodeParamField({ param, nodeId, disabled: connected }: Props) {
           [param.name]: newValue,
         },
       }));
+      if (newValue) clearInputError(nodeId, param.name);
     },
-    [nodeId, updateNodeData, param.name]
+    [nodeId, updateNodeData, param.name, clearInputError]
   );
   switch (param.type) {
     case TaskParamType.STRING:

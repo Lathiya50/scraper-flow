@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { ArrowLeft } from "lucide-react";
+import { SearchXIcon } from "lucide-react";
 import Link from "next/link";
 import React from "react";
+import { buttonVariants } from "@/components/ui/button";
 
 // Own title instead of the homepage's; never indexed
 export const metadata: Metadata = {
@@ -10,30 +11,26 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
+// Same layout as app/workflow/not-found.tsx
 function NotFoundPage() {
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen p-4">
-      <div className="text-center">
-        <h1 className="text-6xl font-bold text-primary mb-4">404</h1>
-        <h2 className="text-2xl font-semibold mb-4">Page not found</h2>
-        <p className=" text-muted-foreground mb-8 max-w-md">
-          Don&apos;t worry, even the best data sometimes gets lost in the
-          internet.
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
+      <SearchXIcon
+        size={24}
+        strokeWidth={1.5}
+        className="text-muted-foreground"
+        aria-hidden
+      />
+      <div className="flex flex-col gap-1">
+        <h1 className="text-base font-semibold">Page not found</h1>
+        <p className="text-sm text-muted-foreground">
+          This page doesn&apos;t exist or has moved
         </p>
-        <div className="flex flex-col sm:flex-row justify-center gap-4">
-          <Link
-            href={"/"}
-            className="flex items-center justify-center px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/80 transition-colors"
-          >
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to home
-          </Link>
-        </div>
       </div>
-      <footer className="mt-12 text-center text-sm text-muted-foreground">
-        If you believe this is an error, please contact support.
-      </footer>
-    </div>
+      <Link href="/home" className={buttonVariants({ size: "sm", className: "coarse:h-10" })}>
+        Back to home
+      </Link>
+    </main>
   );
 }
 export default NotFoundPage;

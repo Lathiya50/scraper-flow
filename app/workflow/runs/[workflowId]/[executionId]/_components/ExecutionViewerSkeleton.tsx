@@ -34,12 +34,12 @@ const PHASES = ["w-32", "w-40", "w-28", "w-36", "w-24"];
  */
 export default function ExecutionViewerSkeleton() {
   return (
-    <div className="flex h-full w-full" aria-busy="true">
+    <div className="flex w-full flex-col md:h-full md:flex-row" aria-busy="true">
       <span className="sr-only" role="status">
         Loading run
       </span>
-      <aside className="flex w-[360px] min-w-[360px] max-w-[360px] flex-grow flex-col overflow-hidden border-r bg-sidebar">
-        <dl className="flex flex-col gap-0.5 px-2 py-3">
+      <aside className="flex w-full shrink-0 flex-col overflow-hidden border-b bg-sidebar [@media(max-height:500px)]:overflow-y-auto md:w-[360px] md:border-b-0 md:border-r">
+        <dl className="flex shrink-0 flex-col gap-0.5 px-2 py-3">
           {SUMMARY.map(({ icon: Icon, label, value }) => (
             <div
               key={label}
@@ -56,7 +56,7 @@ export default function ExecutionViewerSkeleton() {
           ))}
         </dl>
         <Separator />
-        <div className="flex h-10 items-center gap-2 px-4">
+        <div className="flex h-10 shrink-0 items-center gap-2 px-4">
           <WorkflowIcon
             size={14}
             strokeWidth={1.5}
@@ -64,11 +64,11 @@ export default function ExecutionViewerSkeleton() {
           />
           <span className="text-xs text-muted-foreground">Phases</span>
         </div>
-        <div className="flex h-full flex-col gap-0.5 overflow-hidden px-2 pb-4" aria-hidden>
+        <div className="flex flex-col gap-0.5 overflow-hidden px-2 pb-4 max-md:max-h-56 md:h-full md:[@media(max-height:500px)]:h-auto md:[@media(max-height:500px)]:shrink-0" aria-hidden>
           {PHASES.map((width, i) => (
             <div
               key={i}
-              className="flex h-9 w-full shrink-0 items-center gap-3 rounded-lg px-2"
+              className="flex h-9 w-full shrink-0 coarse:h-10 items-center gap-3 rounded-lg px-2"
             >
               <span className="flex w-5 shrink-0 justify-end">
                 <Skeleton className="h-3 w-2.5" />
@@ -82,7 +82,7 @@ export default function ExecutionViewerSkeleton() {
           ))}
         </div>
       </aside>
-      <div className="flex h-full w-full bg-background">
+      <div className="flex w-full min-w-0 flex-1 bg-background md:h-full">
         <ExecutionDetailSkeleton />
       </div>
     </div>
@@ -95,7 +95,7 @@ export default function ExecutionViewerSkeleton() {
  */
 export function ExecutionDetailSkeleton() {
   return (
-    <div className="container flex max-w-4xl flex-col gap-4 overflow-hidden py-6">
+    <div className="container flex max-w-4xl flex-col gap-4 overflow-hidden py-6 max-md:px-4">
       <dl className="flex items-center gap-6 text-[13px]">
         <div className="flex items-center gap-2">
           <dt className="text-muted-foreground">Credits</dt>
@@ -144,11 +144,11 @@ function ParameterCardSkeleton({
           {Array.from({ length: rows }).map((_, i) => (
             <div
               key={i}
-              className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-4"
+              className="grid items-center gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
             >
               <Skeleton className={cn("h-3.5", i % 2 ? "w-16" : "w-24")} />
               {/* read-only Input: h-8 rounded-md bg-secondary */}
-              <Skeleton className="h-8 w-full rounded-md" />
+              <Skeleton className="h-8 w-full rounded-md coarse:h-10" />
             </div>
           ))}
         </div>

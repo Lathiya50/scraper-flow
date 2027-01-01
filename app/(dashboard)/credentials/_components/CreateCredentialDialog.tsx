@@ -1,5 +1,5 @@
 "use client";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Loader2,
@@ -88,6 +88,9 @@ export default function CreateCredentialDialog(props: Props) {
     setSelectedType(CredentialType.SMTP_EMAIL);
   };
   const queryClient = useQueryClient();
+  // Set at once, unlike isPending: stops a second submit before the button is
+  // disabled, which would end in a false "already exists" error
+  const submitting = useRef(false);
   const { mutate, isPending } = useMutation({
     mutationFn: CreateCredential,
     onSuccess: (result) => {
@@ -103,16 +106,22 @@ export default function CreateCredentialDialog(props: Props) {
       resetForm();
       setOpen(false);
     },
-    onError: (error: any) => {
-      toast.error(error.message || "Failed to create credential", {
+    // Thrown messages are replaced by a generic one in production
+    onError: () => {
+      toast.error("Could not save the credential, try again", {
         id: "create-credential",
       });
+    },
+    onSettled: () => {
+      submitting.current = false;
     },
   });
 
   const onSubmit = useCallback(
     (values: createCredentialSchemaType) => {
-      toast.loading("Creating credential...", {
+      if (submitting.current) return;
+      submitting.current = true;
+      toast.loading("Saving credential…", {
         id: "create-credential",
       });
       mutate(values);
@@ -150,24 +159,42 @@ export default function CreateCredentialDialog(props: Props) {
       value: CredentialType.SMTP_EMAIL,
       label: "Gmail account",
       description: "Send email from a Gmail address",
+      namePlaceholder: "e.g. Reports Gmail",
       icon: Mail,
-      iconClassName: "text-red-600 dark:text-red-400",
     },
     {
       value: CredentialType.API_KEY,
       label: "API key",
       description: "Key and secret for an API",
+      namePlaceholder: "e.g. Weather API key",
       icon: Key,
-      iconClassName: "text-purple-600 dark:text-purple-400",
     },
     {
       value: CredentialType.CUSTOM,
       label: "Custom",
       description: "Any other secret value",
+      namePlaceholder: "e.g. Proxy login",
       icon: Settings,
-      iconClassName: "text-amber-600 dark:text-amber-400",
     },
   ];
+
+  // Radio groups move with the arrow keys and are one Tab stop
+  const handleTypeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = ["ArrowRight", "ArrowDown"].includes(e.key)
+      ? 1
+      : ["ArrowLeft", "ArrowUp"].includes(e.key)
+        ? -1
+        : 0;
+    if (!step) return;
+    e.preventDefault();
+    const count = credentialTypes.length;
+    const current = credentialTypes.findIndex((t) => t.value === selectedType);
+    const next = (current + step + count) % count;
+    handleTypeChange(credentialTypes[next].value);
+    e.currentTarget
+      .querySelectorAll<HTMLButtonElement>('[role="radio"]')
+      [next]?.focus();
+  };
 
   const renderTypeSpecificFields = () => {
     switch (selectedType) {
@@ -281,11 +308,15 @@ export default function CreateCredentialDialog(props: Props) {
                   </FormLabel>
                   <FormControl>
                     <Input
-                      placeholder="https://api.example.com"
+                      placeholder="https://api.example.com/v1"
                       className="font-mono"
                       {...field}
                     />
                   </FormControl>
+                  <FormDescription>
+                    For an AI provider compatible with OpenAI. Leave empty to
+                    use OpenAI
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -332,15 +363,15 @@ export default function CreateCredentialDialog(props: Props) {
       }}
     >
       <DialogTrigger asChild>
-        <Button>
+        {/* Wraps when the browser's text size is very large */}
+        <Button className="h-auto min-h-9 max-w-full whitespace-normal coarse:min-h-10">
           <PlusIcon strokeWidth={1.5} />
           {triggerText ?? "Create"}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto px-0 pb-0">
+      <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto px-0 pb-0">
         <CustomDialogHeader
           icon={KeyRoundIcon}
-          tone="amber"
           title="Add credential"
           subtitle="Save an account or key for your workflows to use"
         />
@@ -358,7 +389,13 @@ export default function CreateCredentialDialog(props: Props) {
                     <FormItem>
                       <FormLabel>Name</FormLabel>
                       <FormControl>
-                        <Input placeholder="My Gmail Credentials" {...field} />
+                        <Input
+                          placeholder={
+                            credentialTypes.find((t) => t.value === selectedType)
+                              ?.namePlaceholder
+                          }
+                          {...field}
+                        />
                       </FormControl>
                       <FormDescription>
                         A unique name to identify this credential
@@ -400,6 +437,7 @@ export default function CreateCredentialDialog(props: Props) {
                   role="radiogroup"
                   aria-labelledby="credential-type-label"
                   className="grid gap-2 sm:grid-cols-3"
+                  onKeyDown={handleTypeKeyDown}
                 >
                   {credentialTypes.map((type) => {
                     const Icon = type.icon;
@@ -409,6 +447,7 @@ export default function CreateCredentialDialog(props: Props) {
                         type="button"
                         role="radio"
                         aria-checked={selected}
+                        tabIndex={selected ? 0 : -1}
                         key={type.value}
                         className={cn(
                           "flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors duration-150 ease-out hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background",
@@ -420,7 +459,7 @@ export default function CreateCredentialDialog(props: Props) {
                           <Icon
                             size={16}
                             strokeWidth={1.5}
-                            className={type.iconClassName}
+                            className="text-muted-foreground"
                           />
                           {type.label}
                         </span>
@@ -445,7 +484,7 @@ export default function CreateCredentialDialog(props: Props) {
                 </DialogClose>
                 <Button type="submit" disabled={isPending}>
                   {isPending && <Loader2 className="animate-spin" />}
-                  {isPending ? "Saving" : "Save credential"}
+                  {isPending ? "Saving…" : "Save credential"}
                 </Button>
               </DialogActions>
             </form>
